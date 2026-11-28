@@ -10,37 +10,68 @@ public class BookingValidationService
 {
     private readonly BookingsDbContext _context;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly BusinessClock _clock;
 
     public BookingValidationService(
         BookingsDbContext context,
-        IHttpClientFactory httpClientFactory)
+        IHttpClientFactory httpClientFactory,
+        BusinessClock clock)
     {
         _context = context;
         _httpClientFactory = httpClientFactory;
+        _clock = clock;
     }
 
     public async Task<BookingValidationError?> ValidateAsync(
         long resourceId,
         DateTime start,
         DateTime end,
-        long? excludeBookingId = null)
+        long? excludeBookingId = null,
+        CancellationToken cancellationToken = default)
     {
         // Проверка корректности данных
 
         if (resourceId <= 0)
             return new(400, "Некорректный ID ресурса");
 
-        if (start >= end)
-            return new(400,
-                "Время начала должно быть раньше окончания");
+        var intervalError = _clock.ValidateInterval(start, end);
+        if (intervalError != null)
+            return new(400, intervalError);
 
-        if (start <= DateTime.Now)
-            return new(400,
-                "Нельзя бронировать время в прошлом");
+        var lookup = await GetResourceAsync(resourceId, cancellationToken: cancellationToken);
+        if (lookup.Error != null)
+            return lookup.Error;
 
-        if (start.Date != end.Date)
-            return new(400,
-                "Бронирование должно быть в пределах одного дня");
+        var resource = lookup.Resource!;
+        if (!resource.IsAvailable)
+            return new(409, "Ресурс недоступен для бронирования");
+
+        var startTime = TimeOnly.FromDateTime(start);
+        var endTime = TimeOnly.FromDateTime(end);
+        if (startTime < resource.OpeningTime || endTime > resource.ClosingTime)
+            return new(400, "Время выходит за часы работы коворкинга");
+
+        var bookings = _context.Bookings.AsNoTracking()
+            .Where(b => b.ResourceId == resourceId
+                && (b.Status == Models.BookingStatuses.Confirmed || b.Status == Models.BookingStatuses.InUse)
+                && b.StartTime < end && start < b.EndTime);
+
+        if (excludeBookingId.HasValue)
+            bookings = bookings.Where(b => b.Id != excludeBookingId.Value);
+
+        if (await bookings.AnyAsync(cancellationToken))
+            return new(409, "Ресурс уже забронирован на выбранное время");
+
+        return null;
+    }
+
+    public async Task<ResourceLookup> GetResourceAsync(
+        long resourceId,
+        bool includeHidden = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (resourceId <= 0)
+            return new(null, new(400, "Некорректный ID ресурса"));
 
         // Получение информации о ресурсе
 
@@ -51,83 +82,36 @@ public class BookingValidationService
             var client = _httpClientFactory
                 .CreateClient("ResourcesService");
 
-            using var response = await client.GetAsync(
-                $"api/resources/{resourceId}");
+            var path = includeHidden ? $"api/resources/admin/{resourceId}" : $"api/resources/{resourceId}";
+            using var response = await client.GetAsync(path, cancellationToken);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return new(400, "Ресурс не существует");
+                return new(null, new(404, "Ресурс не найден"));
 
             if (!response.IsSuccessStatusCode)
-                return new(503,
-                    "Ошибка сервиса ресурсов");
+                return new(null, new(503, "Ошибка сервиса ресурсов"));
 
             resource = await response.Content
-                .ReadFromJsonAsync<ResourceInfo>();
+                .ReadFromJsonAsync<ResourceInfo>(cancellationToken);
 
-            if (resource == null)
-                return new(503,
-                    "Сервис ресурсов вернул пустой ответ");
+            if (resource == null || resource.Id != resourceId || resource.CoworkingId <= 0
+                || resource.OpeningTime >= resource.ClosingTime)
+                return new(null, new(503, "Некорректный ответ сервиса ресурсов"));
         }
         catch (HttpRequestException)
         {
-            return new(503,
-                "Сервис ресурсов недоступен");
+            return new(null, new(503, "Сервис ресурсов недоступен"));
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new(503,
-                "Превышено время ожидания сервиса ресурсов");
+            return new(null, new(503, "Превышено время ожидания сервиса ресурсов"));
         }
         catch (JsonException)
         {
-            return new(503,
-                "Некорректный ответ сервиса ресурсов");
+            return new(null, new(503, "Некорректный ответ сервиса ресурсов"));
         }
 
-        // Проверка доступности ресурса
-
-        if (!resource.IsAvailable)
-            return new(409,
-                "Ресурс недоступен для бронирования");
-
-        // Проверка часов работы коворкинга
-
-        var startTime = TimeOnly.FromDateTime(start);
-        var endTime = TimeOnly.FromDateTime(end);
-
-        if (startTime < resource.OpeningTime ||
-            endTime > resource.ClosingTime)
-        {
-            return new(400,
-                "Время выходит за часы работы коворкинга");
-        }
-
-        // Проверка пересечений бронирований
-
-        var bookings = _context.Bookings
-            .AsNoTracking()
-            .Where(b =>
-                b.ResourceId == resourceId &&
-                (b.Status == "Confirmed" ||
-                 b.Status == "InUse") &&
-                b.StartTime < end &&
-                start < b.EndTime);
-
-        // Исключение текущей брони при редактировании
-        if (excludeBookingId.HasValue)
-        {
-            bookings = bookings.Where(
-                b => b.Id != excludeBookingId.Value);
-        }
-
-        if (await bookings.AnyAsync())
-        {
-            return new(409,
-                "Ресурс уже забронирован на выбранное время");
-        }
-
-        // Все проверки пройдены
-        return null;
+        return new(resource, null);
     }
 }
 
@@ -136,10 +120,13 @@ public record BookingValidationError(
     int StatusCode,
     string Message);
 
+public record ResourceLookup(ResourceInfo? Resource, BookingValidationError? Error);
+
 // Данные, получаемые от ResourcesService
 public class ResourceInfo
 {
     public long Id { get; set; }
+    public long CoworkingId { get; set; }
 
     public bool IsAvailable { get; set; }
 

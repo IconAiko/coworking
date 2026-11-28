@@ -20,6 +20,10 @@ public class ResourcesDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<Resource>()
+            .Property(r => r.PricePerHour)
+            .HasPrecision(10, 2);
+
         // 1:N (Коворкинг/Ресурс)
         modelBuilder.Entity<Coworking>()
             .Property(c => c.OpeningTime)

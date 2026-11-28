@@ -1,6 +1,0 @@
-@BookingsService_HostAddress = http://localhost:5212
-
-GET {{BookingsService_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

@@ -18,5 +18,5 @@ public class Booking
     public DateTime EndTime { get; set; }
 
     public string Status { get; set; }
-        = "Confirmed";
+        = BookingStatuses.Confirmed;
 }

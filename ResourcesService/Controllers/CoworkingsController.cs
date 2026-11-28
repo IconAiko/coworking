@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using ResourcesService.Data;
 using ResourcesService.Models;
+using ResourcesService.Services;
 
 namespace ResourcesService.Controllers;
 
@@ -10,10 +11,14 @@ namespace ResourcesService.Controllers;
 public class CoworkingsController : ControllerBase
 {
     private readonly ResourcesDbContext _context;
+    private readonly ResourceVisibilityService _visibilityService;
 
-    public CoworkingsController(ResourcesDbContext context)
+    public CoworkingsController(
+        ResourcesDbContext context,
+        ResourceVisibilityService visibilityService)
     {
         _context = context;
+        _visibilityService = visibilityService;
     }
 
     // GET: api/coworkings - все коворкинги
@@ -62,28 +67,19 @@ public class CoworkingsController : ControllerBase
         return Ok(coworking);
     }
 
-    // POST: api/coworkings - создать коовркинг
+    // POST: api/coworkings - создать коворкинг
     [HttpPost]
     public async Task<IActionResult> Create(
         [FromBody] CreateCoworkingRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name) ||
-            string.IsNullOrWhiteSpace(request.Address))
-        {
-            return BadRequest(
-                "Название и адрес обязательны");
-        }
-
-        if (request.OpeningTime >= request.ClosingTime)
-        {
-            return BadRequest(
-                "Некорректное время работы");
-        }
+        var validationError = Validate(request);
+        if (validationError != null)
+            return BadRequest(validationError);
 
         var coworking = new Coworking
         {
-            Name = request.Name,
-            Address = request.Address,
+            Name = request.Name.Trim(),
+            Address = request.Address.Trim(),
             ContactPhone = request.ContactPhone,
             Description = request.Description,
             OpeningTime = request.OpeningTime,
@@ -97,6 +93,58 @@ public class CoworkingsController : ControllerBase
             nameof(GetById),
             new { id = coworking.Id },
             new { coworking.Id });
+    }
+
+    // PUT: api/coworkings/1 - изменить сведения о коворкинге
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(
+        long id,
+        [FromBody] CreateCoworkingRequest request)
+    {
+        var validationError = Validate(request);
+        if (validationError != null)
+            return BadRequest(validationError);
+
+        var coworking = await _context.Coworkings.FindAsync(id);
+        if (coworking == null)
+            return NotFound("Коворкинг не найден");
+
+        if (coworking.OpeningTime != request.OpeningTime || coworking.ClosingTime != request.ClosingTime)
+        {
+            var resourceIds = await _context.Resources.Where(r => r.CoworkingId == id)
+                .Select(r => r.Id).ToListAsync(HttpContext.RequestAborted);
+            foreach (var resourceId in resourceIds)
+            {
+                var error = await _visibilityService.EnsureNoActiveBookingsAsync(resourceId, HttpContext.RequestAborted);
+                if (error != null)
+                    return StatusCode(error.StatusCode, error.StatusCode == 409
+                        ? "Нельзя менять часы работы коворкинга с действующими бронированиями"
+                        : error.Message);
+            }
+        }
+
+        coworking.Name = request.Name.Trim();
+        coworking.Address = request.Address.Trim();
+        coworking.ContactPhone = request.ContactPhone;
+        coworking.Description = request.Description;
+        coworking.OpeningTime = request.OpeningTime;
+        coworking.ClosingTime = request.ClosingTime;
+
+        await _context.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    private static string? Validate(CreateCoworkingRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name) ||
+            string.IsNullOrWhiteSpace(request.Address))
+            return "Название и адрес обязательны";
+
+        if (request.OpeningTime >= request.ClosingTime)
+            return "Некорректное время работы";
+
+        return null;
     }
 }
 
