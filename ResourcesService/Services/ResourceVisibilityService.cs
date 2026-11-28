@@ -1,7 +1,6 @@
 ﻿
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using ResourcesService.Data;
 
 namespace ResourcesService.Services;
@@ -20,25 +19,44 @@ public class ResourceVisibilityService
     }
 
     // Изменение видимости ресурса
-    public async Task<ResourceVisibilityError?> ToggleVisibilityAsync(
-        long resourceId)
+    public async Task<ResourceVisibilityError?> SetVisibilityAsync(
+        long resourceId,
+        bool isAvailable,
+        CancellationToken cancellationToken = default)
     {
         // Находим ресурс
-        var resource = await _context.Resources.FindAsync(resourceId);
+        var resource = await _context.Resources.FindAsync([resourceId], cancellationToken);
 
         if (resource == null)
-            return new(404, "Ресурс не найден.");
+            return new(404, "Ресурс не найден");
+
+        // Повторный запрос с тем же значением ничего не переключает.
+        if (resource.IsAvailable == isAvailable)
+            return null;
 
         // Если ресурс скрыт — делаем его доступным
-        if (!resource.IsAvailable)
+        if (isAvailable)
         {
             resource.IsAvailable = true;
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
             return null;
         }
 
-        // Если ресурс доступен — проверяем бронирования
+        var error = await EnsureNoActiveBookingsAsync(resourceId, cancellationToken);
+        if (error != null)
+            return error;
+
+        resource.IsAvailable = false;
+        await _context.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    // Проверяем действующие бронирования перед скрытием или изменением ресурса.
+    public async Task<ResourceVisibilityError?> EnsureNoActiveBookingsAsync(
+        long resourceId,
+        CancellationToken cancellationToken = default)
+    {
         ActiveBookingsResponse? result;
 
         try
@@ -47,41 +65,36 @@ public class ResourceVisibilityService
                 .CreateClient("BookingsService");
 
             using var response = await client.GetAsync(
-                $"api/bookings/resource/{resourceId}/has-active");
+                $"api/bookings/resource/{resourceId}/has-active", cancellationToken);
 
             if (!response.IsSuccessStatusCode)
                 return new(503, "Ошибка сервиса бронирований");
 
             result = await response.Content
-                .ReadFromJsonAsync<ActiveBookingsResponse>();
+                .ReadFromJsonAsync<ActiveBookingsResponse>(cancellationToken);
 
-            if (result == null)
+            if (result?.HasActiveBookings == null)
                 return new(503, "Получен пустой ответ сервиса");
         }
         catch (HttpRequestException)
         {
             return new(503, "Сервис бронирований недоступен");
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return new(503, "Превышено время ожидания");
         }
-        catch (System.Text.Json.JsonException)
+        catch (JsonException)
         {
             return new(503, "Некорректный ответ сервиса");
         }
 
         // Если есть активные бронирования — скрытие запрещено
-        if (result.HasActiveBookings)
+        if (result.HasActiveBookings.Value)
         {
             return new(409,
-                "Нельзя скрыть ресурс с действующими бронированиями");
+                "У ресурса есть действующие бронирования");
         }
-
-        // Если бронирований нет — скрываем
-        resource.IsAvailable = false;
-
-        await _context.SaveChangesAsync();
 
         return null;
     }
@@ -93,4 +106,4 @@ public record ResourceVisibilityError(
     string Message);
 
 public record ActiveBookingsResponse(
-    bool HasActiveBookings);
+    bool? HasActiveBookings);
