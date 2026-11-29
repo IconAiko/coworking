@@ -34,6 +34,15 @@ builder.Services.AddHttpClient("ResourcesService", client =>
 });
 
 builder.Services.AddScoped<BookingValidationService>();
+builder.Services.AddHttpClient("GatewayService", client =>
+{
+    var serviceUrl = builder.Configuration["Services:GatewayServiceUrl"]
+        ?? throw new InvalidOperationException("Не указан адрес GatewayService");
+
+    client.BaseAddress = new Uri(serviceUrl);
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddScoped<GatewayUsersService>();
 builder.Services.AddScoped<BookingStatusService>();
 builder.Services.AddHostedService<BookingStatusWorker>();
 

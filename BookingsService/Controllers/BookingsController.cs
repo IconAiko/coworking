@@ -14,17 +14,20 @@ public class BookingsController : ControllerBase
     private readonly BookingValidationService _validationService;
     private readonly BookingStatusService _statusService;
     private readonly BusinessClock _clock;
+    private readonly GatewayUsersService _usersService;
 
     public BookingsController(
         BookingsDbContext context,
         BookingValidationService validation,
         BookingStatusService statuses,
-        BusinessClock clock)
+        BusinessClock clock,
+        GatewayUsersService usersService)
     {
         _context = context;
         _validationService = validation;
         _statusService = statuses;
         _clock = clock;
+        _usersService = usersService;
     }
 
     // GET: api/bookings - все бронирования с фильтрами
@@ -72,6 +75,10 @@ public class BookingsController : ControllerBase
         var bookings = await SelectBookingResponse(sortedQuery)
             .ToListAsync(cancellationToken);
 
+        var usersError = await FillClientNamesAsync(bookings, cancellationToken);
+        if (usersError != null)
+            return StatusCode(usersError.StatusCode, usersError.Message);
+
         return Ok(bookings);
     }
 
@@ -93,6 +100,10 @@ public class BookingsController : ControllerBase
         if (booking == null)
             return NotFound("Бронирование не найдено");
 
+        var usersError = await FillClientNamesAsync(new List<BookingResponse> { booking }, cancellationToken);
+        if (usersError != null)
+            return StatusCode(usersError.StatusCode, usersError.Message);
+
         return Ok(booking);
     }
 
@@ -105,11 +116,9 @@ public class BookingsController : ControllerBase
         if (clientId <= 0)
             return BadRequest("Некорректный ID клиента");
 
-        bool clientExists = await _context.Clients
-            .AnyAsync(c => c.Id == clientId, cancellationToken);
-
-        if (!clientExists)
-            return NotFound("Клиент не найден");
+        var clientResult = await _usersService.GetClientAsync(clientId, cancellationToken);
+        if (clientResult.Error != null)
+            return StatusCode(clientResult.Error.StatusCode, clientResult.Error.Message);
 
         await _statusService.RefreshAsync(cancellationToken);
 
@@ -121,6 +130,9 @@ public class BookingsController : ControllerBase
 
         var bookings = await SelectBookingResponse(query)
             .ToListAsync(cancellationToken);
+
+        foreach (var booking in bookings)
+            booking.ClientName = clientResult.Client!.FullName;
 
         return Ok(bookings);
     }
@@ -175,6 +187,10 @@ public class BookingsController : ControllerBase
 
         var bookings = await SelectBookingResponse(sortedQuery)
             .ToListAsync(cancellationToken);
+
+        var usersError = await FillClientNamesAsync(bookings, cancellationToken);
+        if (usersError != null)
+            return StatusCode(usersError.StatusCode, usersError.Message);
 
         return Ok(bookings);
     }
@@ -273,11 +289,14 @@ public class BookingsController : ControllerBase
         if (intervalError != null || request.ResourceId <= 0 || request.ClientId <= 0)
             return BadRequest(intervalError ?? "Некорректный ID клиента или ресурса");
 
-        bool clientExists = await _context.Clients
-            .AnyAsync(c => c.Id == request.ClientId, cancellationToken);
+        var clientResult = await _usersService.GetClientAsync(request.ClientId, cancellationToken);
+        if (clientResult.Error != null)
+        {
+            if (clientResult.Error.StatusCode == 404)
+                return BadRequest("Указанный клиент не существует");
 
-        if (!clientExists)
-            return BadRequest("Указанный клиент не существует");
+            return StatusCode(clientResult.Error.StatusCode, clientResult.Error.Message);
+        }
 
         // Проверяем доступность ресурса, часы работы и пересечения с другими бронями.
         var error = await _validationService.ValidateAsync(
@@ -446,14 +465,35 @@ public class BookingsController : ControllerBase
         return NoContent();
     }
 
-    // Выбираем поля бронирования, которые возвращаются в ответах API
+    // В макете получаем список клиентов одним запросом и подставляем имена
+    private async Task<GatewayUsersError?> FillClientNamesAsync(
+        IReadOnlyList<BookingResponse> bookings,
+        CancellationToken cancellationToken)
+    {
+        if (bookings.Count == 0)
+            return null;
+
+        var result = await _usersService.GetClientsAsync(cancellationToken);
+        if (result.Error != null)
+            return result.Error;
+
+        var clients = result.Clients!.ToDictionary(c => c.Id, c => c.FullName);
+        foreach (var booking in bookings)
+        {
+            if (clients.TryGetValue(booking.ClientId, out var fullName))
+                booking.ClientName = fullName;
+        }
+
+        return null;
+    }
+
+    // Поля бронирования берём из БД, имя клиента получаем из GatewayService.
     private static IQueryable<BookingResponse> SelectBookingResponse(IQueryable<Booking> query)
     {
         return query.Select(b => new BookingResponse
         {
             Id = b.Id,
             ClientId = b.ClientId,
-            ClientName = b.Client.FullName,
             ResourceId = b.ResourceId,
             CreatedAt = DateTime.SpecifyKind(b.CreatedAt, DateTimeKind.Utc),
             StartTime = b.StartTime,

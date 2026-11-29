@@ -1,15 +1,15 @@
-using BookingsService.Data;
-using BookingsService.Models;
+using GatewayService.Data;
+using GatewayService.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace BookingsService.Controllers;
+namespace GatewayService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class UsersController(BookingsDbContext context) : ControllerBase
+public class UsersController(GatewayDbContext context) : ControllerBase
 {
-    // Просмотр пользователей для будущей административной части. Пароли не выдаются.
+    // Просмотр пользователей для будущей администрации
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? role,
