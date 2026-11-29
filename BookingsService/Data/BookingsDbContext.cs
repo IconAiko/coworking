@@ -19,7 +19,8 @@ public class BookingsDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         // Пользователи находятся в GatewayService; бронь хранит только ClientId.
-        // Исторические миграции пока оставлены как есть. Перед следующей миграцией
-        // нужно отдельно согласовать передачу таблицы Users новому сервису.
+        // Сохраняем существующий индекс после удаления связи с моделью Client.
+        modelBuilder.Entity<Booking>()
+            .HasIndex(b => b.ClientId);
     }
 }

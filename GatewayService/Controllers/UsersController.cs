@@ -9,7 +9,7 @@ namespace GatewayService.Controllers;
 [Route("api/[controller]")]
 public class UsersController(GatewayDbContext context) : ControllerBase
 {
-    // Просмотр пользователей для будущей административной части
+    // Просмотр пользователей для будущей администрации
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? role,
