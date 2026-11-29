@@ -1,4 +1,4 @@
-﻿namespace BookingsService.Models;
+namespace GatewayService.Models;
 
 public abstract class User
 {

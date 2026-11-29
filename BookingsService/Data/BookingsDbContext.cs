@@ -11,11 +11,6 @@ public class BookingsDbContext : DbContext
     {
     }
 
-    public DbSet<User> Users => Set<User>();
-    public DbSet<Client> Clients => Set<Client>();
-    public DbSet<Administrator> Administrators =>
-        Set<Administrator>();
-
     public DbSet<Booking> Bookings => Set<Booking>();
 
     protected override void OnModelCreating(
@@ -23,22 +18,8 @@ public class BookingsDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // Наследование User - Client / Administrator
-        modelBuilder.Entity<User>()
-            .HasDiscriminator(u => u.Role)
-            .HasValue<Client>("Client")
-            .HasValue<Administrator>("Administrator");
-
-        // 1:N (Клиент/Бронирования)
-        modelBuilder.Entity<Booking>()
-            .HasOne(b => b.Client)
-            .WithMany(c => c.Bookings)
-            .HasForeignKey(b => b.ClientId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        // Email пользователя должен быть уникальным
-        modelBuilder.Entity<User>()
-            .HasIndex(u => u.Email)
-            .IsUnique();
+        // Пользователи находятся в GatewayService; бронь хранит только ClientId.
+        // Исторические миграции пока оставлены как есть. Перед следующей миграцией
+        // нужно отдельно согласовать передачу таблицы Users новому сервису.
     }
 }
