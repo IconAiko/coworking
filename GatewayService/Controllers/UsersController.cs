@@ -1,16 +1,19 @@
 using GatewayService.Data;
 using GatewayService.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 namespace GatewayService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Client,Administrator")]
 public class UsersController(GatewayDbContext context) : ControllerBase
 {
-    // Просмотр пользователей для будущей администрации
+    // Просмотр пользователей для  администрации
     [HttpGet]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? role,
         [FromQuery] string? search,
@@ -36,6 +39,13 @@ public class UsersController(GatewayDbContext context) : ControllerBase
     [HttpGet("{id:long}")]
     public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken)
     {
+        // Клиент видит только собственную карточку, администратор — любую
+        if (!User.IsInRole("Administrator"))
+        {
+            if (!long.TryParse(User.FindFirst("sub")?.Value, out var currentUserId) || currentUserId != id)
+                return Forbid();
+        }
+
         var user = await Project(context.Users.AsNoTracking().Where(u => u.Id == id))
             .FirstOrDefaultAsync(cancellationToken);
 

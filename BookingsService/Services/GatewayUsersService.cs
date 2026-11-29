@@ -7,10 +7,14 @@ namespace BookingsService.Services;
 public class GatewayUsersService
 {
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public GatewayUsersService(IHttpClientFactory httpClientFactory)
+    public GatewayUsersService(
+        IHttpClientFactory httpClientFactory,
+        IHttpContextAccessor httpContextAccessor)
     {
         _httpClientFactory = httpClientFactory;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<(GatewayClientInfo? Client, GatewayUsersError? Error)> GetClientAsync(
@@ -19,11 +23,14 @@ public class GatewayUsersService
     {
         try
         {
-            var client = _httpClientFactory.CreateClient("GatewayService");
+            using var client = CreateClient();
             using var response = await client.GetAsync($"api/users/{clientId}", cancellationToken);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return (null, new(404, "Клиент не найден"));
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
+                return (null, new((int)response.StatusCode, "Нет доступа к данным пользователя"));
 
             if (!response.IsSuccessStatusCode)
                 return (null, new(503, "Ошибка сервиса пользователей"));
@@ -56,8 +63,11 @@ public class GatewayUsersService
     {
         try
         {
-            var client = _httpClientFactory.CreateClient("GatewayService");
+            using var client = CreateClient();
             using var response = await client.GetAsync("api/users?role=Client", cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
+                return (null, new((int)response.StatusCode, "Нет доступа к данным пользователей"));
 
             if (!response.IsSuccessStatusCode)
                 return (null, new(503, "Ошибка сервиса пользователей"));
@@ -81,9 +91,19 @@ public class GatewayUsersService
             return (null, new(503, "Некорректный ответ сервиса пользователей"));
         }
     }
+    private HttpClient CreateClient()
+    {
+        var client = _httpClientFactory.CreateClient("GatewayService");
+        var authorization = _httpContextAccessor.HttpContext?.Request.Headers.Authorization.ToString();
+
+        if (!string.IsNullOrWhiteSpace(authorization))
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", authorization);
+
+        return client;
+    }
 }
 
-// Только поля ответа, необходимые BookingsService. Это не модель таблицы Users.
+// Только поля ответа, необходимые BookingsService
 public class GatewayClientInfo
 {
     public long Id { get; set; }
