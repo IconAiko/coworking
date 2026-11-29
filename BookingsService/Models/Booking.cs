@@ -6,8 +6,6 @@ public class Booking
 
     public long ClientId { get; set; }
 
-    public Client Client { get; set; } = null!;
-
     public long ResourceId { get; set; }
 
     public DateTime CreatedAt { get; set; }
