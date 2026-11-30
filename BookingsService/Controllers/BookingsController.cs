@@ -163,7 +163,7 @@ public class BookingsController : ControllerBase
             return BadRequest("Некорректные параметры запроса");
         }
 
-        // Администратор может просматривать расписание скрытого ресурса.
+        // Администратор может просматривать расписание скрытого ресурса
         var lookup = await _validationService.GetResourceAsync(
             resourceId,
             includeHidden: true,
@@ -298,7 +298,7 @@ public class BookingsController : ControllerBase
         [FromBody] CreateBookingRequest request,
         CancellationToken cancellationToken)
     {
-        // Проверяем время и существование клиента.
+        // Проверяем время и существование клиента
         if (!long.TryParse(User.FindFirst("sub")?.Value, out var clientId) || clientId <= 0)
             return Unauthorized();
 
@@ -316,7 +316,7 @@ public class BookingsController : ControllerBase
             return StatusCode(clientResult.Error.StatusCode, clientResult.Error.Message);
         }
 
-        // Проверяем доступность ресурса, часы работы и пересечения с другими бронями.
+        // Проверяем доступность ресурса, часы работы и пересечения с другими бронями
         var error = await _validationService.ValidateAsync(
             request.ResourceId,
             request.StartTime,
@@ -329,7 +329,7 @@ public class BookingsController : ControllerBase
         if (request.StartTime <= _clock.Now)
             return Conflict("Время начала бронирования уже наступило");
 
-        // Сохраняем подтверждённое бронирование.
+        // Сохраняем подтверждённую бронь
         var booking = new Booking
         {
             ClientId = clientId,
@@ -376,7 +376,6 @@ public class BookingsController : ControllerBase
         if (booking.Status != BookingStatuses.Confirmed || booking.StartTime <= _clock.Now)
             return Conflict("Изменять можно только будущее бронирование в статусе Confirmed");
 
-        // Исключаем текущую бронь из проверки пересечений.
         var error = await _validationService.ValidateAsync(
             request.ResourceId,
             request.StartTime,
@@ -392,7 +391,7 @@ public class BookingsController : ControllerBase
         if (request.StartTime <= now)
             return Conflict("Время начала бронирования уже наступило");
 
-        // Обновляем запись, только если она всё ещё допускает изменение.
+        // Обновляем запись
         var updatedCount = await _context.Bookings
             .Where(b =>
                 b.Id == id &&

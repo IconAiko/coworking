@@ -1,4 +1,4 @@
-﻿using BookingsService.Data;
+using BookingsService.Data;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
@@ -82,15 +82,15 @@ public class BookingValidationService
 
         try
         {
-            var client = _httpClientFactory
+            using var client = _httpClientFactory
                 .CreateClient("ResourcesService");
 
-            // Для административного расписания передаём токен вошедшего администратора.
+            // Для административного расписания передаём cookie вошедшего администратора
             if (includeHidden)
             {
-                var authorization = _httpContextAccessor.HttpContext?.Request.Headers.Authorization.ToString();
-                if (!string.IsNullOrWhiteSpace(authorization))
-                    client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", authorization);
+                var cookie = _httpContextAccessor.HttpContext?.Request.Cookies["Coworking.Auth"];
+                if (!string.IsNullOrEmpty(cookie))
+                    client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"Coworking.Auth={cookie}");
             }
 
             var path = includeHidden ? $"api/resources/admin/{resourceId}" : $"api/resources/{resourceId}";
