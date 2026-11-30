@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using BookingsService.Data;
 using BookingsService.Services;
@@ -7,6 +9,28 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.AddHttpContextAccessor();
+
+// Сервисы используют одну cookie и общую папку ключей
+var keysPath = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    "Coworking", "CookieKeys");
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
+    .SetApplicationName("Coworking");
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "Coworking.Auth";
+        options.Cookie.Path = "/";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = TimeSpan.FromHours(1);
+        options.SlidingExpiration = false;
+    });
+builder.Services.AddAuthorization();
+
 builder.Services.AddSingleton(new BusinessClock(
     builder.Configuration["BusinessTimeZone"] ?? "Europe/Moscow"));
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -31,7 +55,7 @@ builder.Services.AddHttpClient("ResourcesService", client =>
     client.BaseAddress = new Uri(serviceUrl);
 
     client.Timeout = TimeSpan.FromSeconds(5);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
 
 builder.Services.AddScoped<BookingValidationService>();
 builder.Services.AddHttpClient("GatewayService", client =>
@@ -41,7 +65,7 @@ builder.Services.AddHttpClient("GatewayService", client =>
 
     client.BaseAddress = new Uri(serviceUrl);
     client.Timeout = TimeSpan.FromSeconds(5);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
 builder.Services.AddScoped<GatewayUsersService>();
 builder.Services.AddScoped<BookingStatusService>();
 builder.Services.AddHostedService<BookingStatusWorker>();
@@ -61,6 +85,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

@@ -1,4 +1,4 @@
-﻿using BookingsService.Data;
+using BookingsService.Data;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
@@ -11,15 +11,18 @@ public class BookingValidationService
     private readonly BookingsDbContext _context;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly BusinessClock _clock;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
     public BookingValidationService(
         BookingsDbContext context,
         IHttpClientFactory httpClientFactory,
-        BusinessClock clock)
+        BusinessClock clock,
+        IHttpContextAccessor httpContextAccessor)
     {
         _context = context;
         _httpClientFactory = httpClientFactory;
         _clock = clock;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<BookingValidationError?> ValidateAsync(
@@ -79,14 +82,25 @@ public class BookingValidationService
 
         try
         {
-            var client = _httpClientFactory
+            using var client = _httpClientFactory
                 .CreateClient("ResourcesService");
+
+            // Для административного расписания передаём cookie вошедшего администратора
+            if (includeHidden)
+            {
+                var cookie = _httpContextAccessor.HttpContext?.Request.Cookies["Coworking.Auth"];
+                if (!string.IsNullOrEmpty(cookie))
+                    client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"Coworking.Auth={cookie}");
+            }
 
             var path = includeHidden ? $"api/resources/admin/{resourceId}" : $"api/resources/{resourceId}";
             using var response = await client.GetAsync(path, cancellationToken);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return new(null, new(404, "Ресурс не найден"));
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
+                return new(null, new((int)response.StatusCode, "Нет доступа к данным ресурса"));
 
             if (!response.IsSuccessStatusCode)
                 return new(null, new(503, "Ошибка сервиса ресурсов"));

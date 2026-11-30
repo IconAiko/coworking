@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using ResourcesService.Data;
 using ResourcesService.Models;
 using ResourcesService.Services;
@@ -69,6 +70,7 @@ public class CoworkingsController : ControllerBase
 
     // POST: api/coworkings - создать коворкинг
     [HttpPost]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> Create(
         [FromBody] CreateCoworkingRequest request)
     {
@@ -97,6 +99,7 @@ public class CoworkingsController : ControllerBase
 
     // PUT: api/coworkings/1 - изменить сведения о коворкинге
     [HttpPut("{id:long}")]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> Update(
         long id,
         [FromBody] CreateCoworkingRequest request)

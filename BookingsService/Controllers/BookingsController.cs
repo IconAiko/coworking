@@ -2,12 +2,14 @@ using BookingsService.Data;
 using BookingsService.Models;
 using BookingsService.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookingsService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Client,Administrator")]
 public class BookingsController : ControllerBase
 {
     private readonly BookingsDbContext _context;
@@ -32,6 +34,7 @@ public class BookingsController : ControllerBase
 
     // GET: api/bookings - все бронирования с фильтрами
     [HttpGet]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> GetAll(
         [FromQuery] BookingFilterRequest filter,
         CancellationToken cancellationToken)
@@ -100,6 +103,9 @@ public class BookingsController : ControllerBase
         if (booking == null)
             return NotFound("Бронирование не найдено");
 
+        if (!CanAccessClient(booking.ClientId))
+            return Forbid();
+
         var usersError = await FillClientNamesAsync(new List<BookingResponse> { booking }, cancellationToken);
         if (usersError != null)
             return StatusCode(usersError.StatusCode, usersError.Message);
@@ -115,6 +121,9 @@ public class BookingsController : ControllerBase
     {
         if (clientId <= 0)
             return BadRequest("Некорректный ID клиента");
+
+        if (!CanAccessClient(clientId))
+            return Forbid();
 
         var clientResult = await _usersService.GetClientAsync(clientId, cancellationToken);
         if (clientResult.Error != null)
@@ -139,6 +148,7 @@ public class BookingsController : ControllerBase
 
     // GET: api/bookings/resource/1/schedule - расписание ресурса на день
     [HttpGet("resource/{resourceId:long}/schedule")]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> GetResourceSchedule(
         long resourceId,
         [FromQuery] DateTime date,
@@ -153,7 +163,7 @@ public class BookingsController : ControllerBase
             return BadRequest("Некорректные параметры запроса");
         }
 
-        // Администратор может просматривать расписание скрытого ресурса.
+        // Администратор может просматривать расписание скрытого ресурса
         var lookup = await _validationService.GetResourceAsync(
             resourceId,
             includeHidden: true,
@@ -197,6 +207,7 @@ public class BookingsController : ControllerBase
 
     // GET: api/bookings/availability - доступность ресурса на интервал
     [HttpGet("availability")]
+    [AllowAnonymous]
     public async Task<IActionResult> CheckAvailability(
         [FromQuery] long resourceId,
         [FromQuery] DateTime startTime,
@@ -222,6 +233,7 @@ public class BookingsController : ControllerBase
 
     // GET: api/bookings/busy-resource-ids - занятые ресурсы для ResourcesService
     [HttpGet("busy-resource-ids")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetBusyResourceIds(
         [FromQuery] DateTime startTime,
         [FromQuery] DateTime endTime,
@@ -250,6 +262,7 @@ public class BookingsController : ControllerBase
 
     // GET: api/bookings/resource/1/has-active - есть ли действующие бронирования
     [HttpGet("resource/{resourceId:long}/has-active")]
+    [AllowAnonymous]
     public async Task<IActionResult> HasActiveBookings(
         long resourceId,
         CancellationToken cancellationToken)
@@ -272,6 +285,7 @@ public class BookingsController : ControllerBase
 
     // GET: api/bookings/statuses - список допустимых статусов
     [HttpGet("statuses")]
+    [AllowAnonymous]
     public IActionResult GetStatuses()
     {
         return Ok(BookingStatuses.All);
@@ -279,17 +293,21 @@ public class BookingsController : ControllerBase
 
     // POST: api/bookings - создать бронирование
     [HttpPost]
+    [Authorize(Roles = "Client")]
     public async Task<IActionResult> Create(
         [FromBody] CreateBookingRequest request,
         CancellationToken cancellationToken)
     {
-        // Проверяем время и существование клиента.
+        // Проверяем время и существование клиента
+        if (!long.TryParse(User.FindFirst("sub")?.Value, out var clientId) || clientId <= 0)
+            return Unauthorized();
+
         var intervalError = _clock.ValidateInterval(request.StartTime, request.EndTime);
 
-        if (intervalError != null || request.ResourceId <= 0 || request.ClientId <= 0)
+        if (intervalError != null || request.ResourceId <= 0)
             return BadRequest(intervalError ?? "Некорректный ID клиента или ресурса");
 
-        var clientResult = await _usersService.GetClientAsync(request.ClientId, cancellationToken);
+        var clientResult = await _usersService.GetClientAsync(clientId, cancellationToken);
         if (clientResult.Error != null)
         {
             if (clientResult.Error.StatusCode == 404)
@@ -298,7 +316,7 @@ public class BookingsController : ControllerBase
             return StatusCode(clientResult.Error.StatusCode, clientResult.Error.Message);
         }
 
-        // Проверяем доступность ресурса, часы работы и пересечения с другими бронями.
+        // Проверяем доступность ресурса, часы работы и пересечения с другими бронями
         var error = await _validationService.ValidateAsync(
             request.ResourceId,
             request.StartTime,
@@ -311,10 +329,10 @@ public class BookingsController : ControllerBase
         if (request.StartTime <= _clock.Now)
             return Conflict("Время начала бронирования уже наступило");
 
-        // Сохраняем подтверждённое бронирование.
+        // Сохраняем подтверждённую бронь
         var booking = new Booking
         {
-            ClientId = request.ClientId,
+            ClientId = clientId,
             ResourceId = request.ResourceId,
             StartTime = request.StartTime,
             EndTime = request.EndTime,
@@ -352,10 +370,12 @@ public class BookingsController : ControllerBase
         if (booking == null)
             return NotFound("Бронирование не найдено");
 
+        if (!CanAccessClient(booking.ClientId))
+            return Forbid();
+
         if (booking.Status != BookingStatuses.Confirmed || booking.StartTime <= _clock.Now)
             return Conflict("Изменять можно только будущее бронирование в статусе Confirmed");
 
-        // Исключаем текущую бронь из проверки пересечений.
         var error = await _validationService.ValidateAsync(
             request.ResourceId,
             request.StartTime,
@@ -371,7 +391,7 @@ public class BookingsController : ControllerBase
         if (request.StartTime <= now)
             return Conflict("Время начала бронирования уже наступило");
 
-        // Обновляем запись, только если она всё ещё допускает изменение.
+        // Обновляем запись
         var updatedCount = await _context.Bookings
             .Where(b =>
                 b.Id == id &&
@@ -405,6 +425,7 @@ public class BookingsController : ControllerBase
     // PATCH: api/bookings/1/status - изменить статус бронирования
     // InUse и Completed устанавливаются автоматически по времени
     [HttpPatch("{id:long}/status")]
+    [Authorize(Roles = "Administrator")]
     public Task<IActionResult> SetStatus(
         long id,
         [FromBody] BookingStatusRequest request,
@@ -438,6 +459,9 @@ public class BookingsController : ControllerBase
         if (booking == null)
             return NotFound("Бронирование не найдено");
 
+        if (!CanAccessClient(booking.ClientId))
+            return Forbid();
+
         if (allowSameStatus && booking.Status == targetStatus)
             return NoContent();
 
@@ -465,13 +489,35 @@ public class BookingsController : ControllerBase
         return NoContent();
     }
 
-    // В макете получаем список клиентов одним запросом и подставляем имена
+    // Администратор может работать с любым клиентом, клиент — только с собой
+    private bool CanAccessClient(long clientId)
+    {
+        if (User.IsInRole("Administrator"))
+            return true;
+
+        return long.TryParse(User.FindFirst("sub")?.Value, out var currentUserId)
+            && currentUserId == clientId;
+    }
+
+    // Клиент получает имя из своей карточки, администратор — из списка клиентов
     private async Task<GatewayUsersError?> FillClientNamesAsync(
         IReadOnlyList<BookingResponse> bookings,
         CancellationToken cancellationToken)
     {
         if (bookings.Count == 0)
             return null;
+
+        if (!User.IsInRole("Administrator"))
+        {
+            var clientResult = await _usersService.GetClientAsync(bookings[0].ClientId, cancellationToken);
+            if (clientResult.Error != null)
+                return clientResult.Error;
+
+            foreach (var booking in bookings)
+                booking.ClientName = clientResult.Client!.FullName;
+
+            return null;
+        }
 
         var result = await _usersService.GetClientsAsync(cancellationToken);
         if (result.Error != null)
@@ -487,7 +533,7 @@ public class BookingsController : ControllerBase
         return null;
     }
 
-    // Поля бронирования берём из БД, имя клиента получаем из GatewayService.
+    // Поля бронирования из БД, имя клиента получаем из GatewayService
     private static IQueryable<BookingResponse> SelectBookingResponse(IQueryable<Booking> query)
     {
         return query.Select(b => new BookingResponse
@@ -506,7 +552,6 @@ public class BookingsController : ControllerBase
 // Данные для создания бронирования
 public class CreateBookingRequest
 {
-    public long ClientId { get; set; }
     public long ResourceId { get; set; }
     public DateTime StartTime { get; set; }
     public DateTime EndTime { get; set; }

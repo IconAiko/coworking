@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using ResourcesService.Data;
 using ResourcesService.Models;
 using ResourcesService.Services;
@@ -39,6 +40,7 @@ public class ResourcesController : ControllerBase
 
     // GET: api/resources/admin - все ресурсы, включая скрытые
     [HttpGet("admin")]
+    [Authorize(Roles = "Administrator")]
     public Task<IActionResult> GetForAdministration(
         [FromQuery] ResourceFilterRequest filter)
     {
@@ -85,6 +87,7 @@ public class ResourcesController : ControllerBase
 
     // GET: api/resources/admin/1 - ресурс независимо от его видимости
     [HttpGet("admin/{id:long}")]
+    [Authorize(Roles = "Administrator")]
     public Task<IActionResult> GetForAdministrationById(long id)
     {
         return GetResource(id, includeHidden: true);
@@ -217,6 +220,7 @@ public class ResourcesController : ControllerBase
 
     // POST: api/resources - создать ресурс
     [HttpPost]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> Create(
         [FromBody] ResourceRequest request)
     {
@@ -251,6 +255,7 @@ public class ResourcesController : ControllerBase
 
     // PUT: api/resources/1 - изменить ресурс
     [HttpPut("{id:long}")]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> Update(
         long id,
         [FromBody] ResourceRequest request)
@@ -291,6 +296,7 @@ public class ResourcesController : ControllerBase
 
     // PATCH: api/resources/1/visibility - явно задать видимость ресурса
     [HttpPatch("{id:long}/visibility")]
+    [Authorize(Roles = "Administrator")]
     public async Task<IActionResult> SetVisibility(
         long id,
         [FromBody] ResourceVisibilityRequest request)
