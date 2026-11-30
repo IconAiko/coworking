@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace BookingsService.Services;
 
-// Получаем сведения о клиентах через HTTP, без ссылки на модели GatewayService.
+// Получаем сведения о клиентах через HTTP
 public class GatewayUsersService
 {
     private readonly IHttpClientFactory _httpClientFactory;
@@ -91,13 +91,14 @@ public class GatewayUsersService
             return (null, new(503, "Некорректный ответ сервиса пользователей"));
         }
     }
+
     private HttpClient CreateClient()
     {
         var client = _httpClientFactory.CreateClient("GatewayService");
-        var authorization = _httpContextAccessor.HttpContext?.Request.Headers.Authorization.ToString();
+        var cookie = _httpContextAccessor.HttpContext?.Request.Cookies["Coworking.Auth"];
 
-        if (!string.IsNullOrWhiteSpace(authorization))
-            client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", authorization);
+        if (!string.IsNullOrEmpty(cookie))
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"Coworking.Auth={cookie}");
 
         return client;
     }

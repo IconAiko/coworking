@@ -1,15 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
-using System.IdentityModel.Tokens.Jwt;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Security.Claims;
-using System.Text;
 using GatewayService.Data;
 using GatewayService.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using MySql.Data.MySqlClient;
 
 namespace GatewayService.Controllers;
@@ -20,16 +19,13 @@ public class AuthController : ControllerBase
 {
     private readonly GatewayDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
-    private readonly IConfiguration _configuration;
 
     public AuthController(
         GatewayDbContext context,
-        IPasswordHasher<User> passwordHasher,
-        IConfiguration configuration)
+        IPasswordHasher<User> passwordHasher)
     {
         _context = context;
         _passwordHasher = passwordHasher;
-        _configuration = configuration;
     }
 
     // POST: api/auth/register - зарегистрировать клиента
@@ -89,7 +85,7 @@ public class AuthController : ControllerBase
             });
     }
 
-    // POST: api/auth/login - войти и получить токен
+    // POST: api/auth/login - проверить пароль и запомнить вход в cookie
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<IActionResult> Login(
@@ -125,53 +121,49 @@ public class AuthController : ControllerBase
         if (passwordResult == PasswordVerificationResult.Failed)
             return Unauthorized("Неверный email или пароль");
 
-        var key = _configuration["Jwt:Key"];
-        if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32)
-            return StatusCode(503, "Вход временно недоступен");
-
         if (passwordResult == PasswordVerificationResult.SuccessRehashNeeded)
         {
             user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        var response = CreateToken(user, key);
-
-        return Ok(response);
-    }
-
-    private LoginResponse CreateToken(User user, string key)
-    {
-        var now = DateTime.UtcNow;
-        var expiresAt = now.AddMinutes(_configuration.GetValue<int>("Jwt:ExpirationMinutes", 60));
-
         var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString(CultureInfo.InvariantCulture)),
+            new Claim("sub", user.Id.ToString(CultureInfo.InvariantCulture)),
             new Claim("role", user.Role),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
+            new Claim(ClaimTypes.Name, user.FullName)
         };
+        var identity = new ClaimsIdentity(
+            claims, CookieAuthenticationDefaults.AuthenticationScheme,
+            ClaimTypes.Name, "role");
 
-        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
-        var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity));
 
-        var token = new JwtSecurityToken(
-            issuer: _configuration["Jwt:Issuer"],
-            audience: _configuration["Jwt:Audience"],
-            claims: claims,
-            notBefore: now,
-            expires: expiresAt,
-            signingCredentials: credentials);
+        return Ok(new { userId = user.Id, user.FullName, user.Email, user.Role });
+    }
 
-        return new LoginResponse
+    // POST: api/auth/logout - удалить cookie входа из браузера
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return NoContent();
+    }
+
+    // GET: api/auth/me - проверить, под кем сейчас выполнен вход
+    [HttpGet("me")]
+    [Authorize]
+    public IActionResult Me()
+    {
+        return Ok(new
         {
-            AccessToken = new JwtSecurityTokenHandler().WriteToken(token),
-            ExpiresAt = expiresAt,
-            UserId = user.Id,
-            FullName = user.FullName,
-            Email = user.Email,
-            Role = user.Role
-        };
+            userId = long.Parse(User.FindFirst("sub")!.Value, CultureInfo.InvariantCulture),
+            fullName = User.Identity!.Name,
+            role = User.FindFirst("role")!.Value
+        });
     }
 
     private static string? ValidateRegistration(RegisterRequest request)
@@ -208,15 +200,4 @@ public class LoginRequest
 {
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
-}
-
-public class LoginResponse
-{
-    public string AccessToken { get; set; } = string.Empty;
-    public string TokenType { get; set; } = "Bearer";
-    public DateTime ExpiresAt { get; set; }
-    public long UserId { get; set; }
-    public string FullName { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
-    public string Role { get; set; } = string.Empty;
 }
