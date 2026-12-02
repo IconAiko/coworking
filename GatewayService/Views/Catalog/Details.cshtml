@@ -1,0 +1,70 @@
+@model CoworkingDetailsViewModel
+@{
+    ViewData["Title"] = Model.Coworking.Name;
+    var admin = User.IsInRole("Administrator");
+}
+<p><a asp-action="Index">Все коворкинги</a></p>
+<h1>@Model.Coworking.Name</h1>
+<p>@Model.Coworking.Address</p>
+<p>@Model.Coworking.Description</p>
+<p>Телефон: @Model.Coworking.ContactPhone</p>
+<p>Часы работы: @Model.Coworking.OpeningTime.ToString("HH:mm")–@Model.Coworking.ClosingTime.ToString("HH:mm")</p>
+@if (admin)
+{
+    <p class="actions">
+        <a asp-controller="Admin" asp-action="Coworking" asp-route-id="@Model.Coworking.Id">Изменить коворкинг</a>
+        <a asp-controller="Admin" asp-action="Resource" asp-route-coworkingId="@Model.Coworking.Id">Добавить ресурс</a>
+    </p>
+}
+<h2>Ресурсы и занятость</h2>
+<form asp-action="Details" asp-route-id="@Model.Coworking.Id" method="get" class="filters">
+    <label>Дата <input asp-for="Date" type="date" asp-format="{0:yyyy-MM-dd}" required /></label>
+    <label>С <input asp-for="Start" type="time" asp-format="{0:HH:mm}" required /></label>
+    <label>До <input asp-for="End" type="time" asp-format="{0:HH:mm}" required /></label>
+    <label>Тип <input asp-for="Type" /></label>
+    <label>Вместимость от <input asp-for="MinCapacity" type="number" min="1" /></label>
+    <label>Цена за час до <input asp-for="MaxPrice" type="number" min="0" step="0.01" /></label>
+    <label class="checkbox"><input asp-for="OnlyFree" /> Только свободные</label>
+    <button type="submit">Показать</button>
+</form>
+<div asp-validation-summary="All" role="alert"></div>
+<p>Занятость показана на выбранный интервал. Время местное для коворкинга</p>
+@if (Model.Resources.Count == 0)
+{
+    <p>Подходящих ресурсов нет</p>
+}
+<div class="cards">
+    @foreach (var resource in Model.Resources)
+    {
+        var free = Model.AvailabilityChecked && resource.IsAvailable && !Model.BusyIds.Contains(resource.Id);
+        <article>
+            <h3>@resource.Name</h3>
+            <p>@resource.Type · Вместимость: @resource.Capacity · @resource.PricePerHour.ToString("0.##") ₽/час</p>
+            <p>@resource.Description</p>
+            <p>@(!resource.IsAvailable ? "Скрыт из каталога" : !Model.AvailabilityChecked ? "Интервал не проверен" : free ? "Свободен" : "Занят")</p>
+            @if (User.IsInRole("Client") && free && Model.Date.ToDateTime(Model.Start) > UiText.Now)
+            {
+                <a asp-controller="Bookings" asp-action="Create" asp-route-resourceId="@resource.Id"
+                   asp-route-date="@Model.Date.ToString("yyyy-MM-dd")" asp-route-start="@Model.Start.ToString("HH:mm")"
+                   asp-route-end="@Model.End.ToString("HH:mm")">Забронировать</a>
+            }
+            @if (User.Identity?.IsAuthenticated != true && free)
+            {
+                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Details", "Catalog", new { id = Model.Coworking.Id })">Войти для бронирования</a>
+            }
+            @if (admin)
+            {
+                <div class="actions">
+                    <a asp-controller="Admin" asp-action="Resource" asp-route-id="@resource.Id">Изменить</a>
+                    <a asp-controller="Admin" asp-action="Schedule" asp-route-resourceId="@resource.Id" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">Расписание</a>
+                    <form asp-controller="Admin" asp-action="Visibility" method="post" class="inline">
+                        <input type="hidden" name="id" value="@resource.Id" />
+                        <input type="hidden" name="coworkingId" value="@Model.Coworking.Id" />
+                        <input type="hidden" name="isAvailable" value="@((!resource.IsAvailable).ToString().ToLowerInvariant())" />
+                        <button type="submit">@(resource.IsAvailable ? "Скрыть" : "Показать в каталоге")</button>
+                    </form>
+                </div>
+            }
+        </article>
+    }
+</div>

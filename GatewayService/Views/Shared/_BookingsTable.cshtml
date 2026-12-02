@@ -1,0 +1,55 @@
+@model BookingsListViewModel
+@if (Model.Bookings.Count == 0)
+{
+    <p>Бронирований нет</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>№</th>@if (Model.IsAdmin) { <th>Клиент</th> }<th>Ресурс</th><th>Начало</th><th>Окончание</th><th>Статус</th><th>Действия</th></tr></thead>
+            <tbody>
+                @foreach (var booking in Model.Bookings)
+                {
+                    Model.Resources.TryGetValue(booking.ResourceId, out var resource);
+                    <tr>
+                        <td>@booking.Id</td>
+                        @if (Model.IsAdmin) { <td>@booking.ClientName (ID @booking.ClientId)</td> }
+                        <td>
+                            @if (resource != null)
+                            {
+                                <a asp-controller="Catalog" asp-action="Details" asp-route-id="@resource.CoworkingId">@resource.CoworkingName</a><br />
+                                @resource.Name
+                            }
+                            else { <span>Ресурс №@booking.ResourceId (недоступен в каталоге)</span> }
+                        </td>
+                        <td>@booking.StartTime.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@booking.EndTime.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@UiText.Status(booking.Status)</td>
+                        <td>
+                            @if (UiText.CanChange(booking))
+                            {
+                                <div class="actions">
+                                    <a asp-controller="Bookings" asp-action="Edit" asp-route-id="@booking.Id">Изменить</a>
+                                    <form asp-controller="Bookings" asp-action="Cancel" method="post" class="inline">
+                                        <input type="hidden" name="id" value="@booking.Id" />
+                                        <button type="submit">Отменить</button>
+                                    </form>
+                                    @if (Model.IsAdmin)
+                                    {
+                                        <form asp-controller="Admin" asp-action="ChangeStatus" method="post" class="inline">
+                                            <input type="hidden" name="id" value="@booking.Id" />
+                                            <input type="hidden" name="status" value="Rejected" />
+                                            <button type="submit">Отклонить</button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                            else { <span>Изменение недоступно</span> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

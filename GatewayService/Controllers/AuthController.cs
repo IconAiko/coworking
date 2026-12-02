@@ -1,33 +1,17 @@
-using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using System.Security.Claims;
-using GatewayService.Data;
 using GatewayService.Models;
-using Microsoft.AspNetCore.Identity;
+using GatewayService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
 
 namespace GatewayService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController : ControllerBase
+public class AuthController(AccountService accounts) : ControllerBase
 {
-    private readonly GatewayDbContext _context;
-    private readonly IPasswordHasher<User> _passwordHasher;
-
-    public AuthController(
-        GatewayDbContext context,
-        IPasswordHasher<User> passwordHasher)
-    {
-        _context = context;
-        _passwordHasher = passwordHasher;
-    }
-
     // POST: api/auth/register - зарегистрировать клиента
     [HttpPost("register")]
     [AllowAnonymous]
@@ -35,40 +19,10 @@ public class AuthController : ControllerBase
         [FromBody] RegisterRequest request,
         CancellationToken cancellationToken)
     {
-        var validationError = ValidateRegistration(request);
-        if (validationError != null)
-            return BadRequest(validationError);
-
-        var email = request.Email.Trim().ToLowerInvariant();
-
-        bool emailExists = await _context.Users
-            .AnyAsync(u => u.Email.ToLower() == email, cancellationToken);
-
-        if (emailExists)
-            return Conflict("Пользователь с таким email уже зарегистрирован");
-
-        // Роль всегда Client. Пароль сохраняется только в виде хеша
-        var client = new Client
-        {
-            FullName = request.FullName.Trim(),
-            Email = email,
-            ContactPhone = request.ContactPhone.Trim(),
-            RegisteredAt = DateTime.UtcNow
-        };
-
-        client.PasswordHash = _passwordHasher.HashPassword(client, request.Password);
-
-        _context.Clients.Add(client);
-
-        try
-        {
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (
-            exception.InnerException is MySqlException { Number: 1062 })
-        {
-            return Conflict("Пользователь с таким email уже зарегистрирован");
-        }
+        var result = await accounts.RegisterAsync(request, cancellationToken);
+        if (result.Error != null)
+            return StatusCode(result.StatusCode, result.Error);
+        var client = (Client)result.User!;
 
         return CreatedAtAction(
             nameof(UsersController.GetById),
@@ -92,54 +46,11 @@ public class AuthController : ControllerBase
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
-            return BadRequest("Укажите email и пароль");
-
-        if (request.Email.Trim().Length > 255 || request.Password.Length > 128)
-            return BadRequest("Email или пароль слишком длинный");
-
-        var email = request.Email.Trim().ToLowerInvariant();
-
-        var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == email, cancellationToken);
-
-        if (user == null)
-            return Unauthorized("Неверный email или пароль");
-
-        PasswordVerificationResult passwordResult;
-
-        try
-        {
-            passwordResult = _passwordHasher.VerifyHashedPassword(
-                user, user.PasswordHash, request.Password);
-        }
-        catch (FormatException)
-        {
-            return Unauthorized("Неверный email или пароль");
-        }
-
-        if (passwordResult == PasswordVerificationResult.Failed)
-            return Unauthorized("Неверный email или пароль");
-
-        if (passwordResult == PasswordVerificationResult.SuccessRehashNeeded)
-        {
-            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-
-        var claims = new List<Claim>
-        {
-            new Claim("sub", user.Id.ToString(CultureInfo.InvariantCulture)),
-            new Claim("role", user.Role),
-            new Claim(ClaimTypes.Name, user.FullName)
-        };
-        var identity = new ClaimsIdentity(
-            claims, CookieAuthenticationDefaults.AuthenticationScheme,
-            ClaimTypes.Name, "role");
-
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity));
+        var result = await accounts.LoginAsync(request, cancellationToken);
+        if (result.Error != null)
+            return StatusCode(result.StatusCode, result.Error);
+        var user = result.User!;
+        await AccountService.SignInAsync(HttpContext, user);
 
         return Ok(new { userId = user.Id, user.FullName, user.Email, user.Role });
     }
@@ -166,25 +77,7 @@ public class AuthController : ControllerBase
         });
     }
 
-    private static string? ValidateRegistration(RegisterRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.FullName))
-            return "Укажите ФИО";
 
-        if (string.IsNullOrWhiteSpace(request.Email) ||
-            request.Email.Trim().Length > 255 ||
-            !new EmailAddressAttribute().IsValid(request.Email.Trim()))
-            return "Укажите корректный email не длиннее 255 символов";
-
-        if (string.IsNullOrWhiteSpace(request.ContactPhone))
-            return "Укажите контактный телефон";
-
-        if (string.IsNullOrWhiteSpace(request.Password) ||
-            request.Password.Length < 8 || request.Password.Length > 128)
-            return "Пароль должен содержать от 8 до 128 символов";
-
-        return null;
-    }
 }
 
 // Данные для регистрации

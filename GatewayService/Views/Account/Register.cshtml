@@ -1,0 +1,13 @@
+@model RegisterRequest
+@{
+    ViewData["Title"] = "Регистрация";
+}
+<h1>Регистрация клиента</h1>
+<form asp-action="Register" method="post" class="form">
+    <div asp-validation-summary="All" role="alert"></div>
+    <label>ФИО <input asp-for="FullName" autocomplete="name" required /></label>
+    <label>Email <input asp-for="Email" type="email" autocomplete="email" required /></label>
+    <label>Телефон <input asp-for="ContactPhone" type="tel" autocomplete="tel" required /></label>
+    <label>Пароль (от 8 символов) <input asp-for="Password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></label>
+    <button type="submit">Зарегистрироваться</button>
+</form>

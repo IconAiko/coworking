@@ -1,0 +1,26 @@
+@model BookingForm
+@{
+    var editing = Model.Id != 0;
+    ViewData["Title"] = editing ? "Изменение бронирования" : "Создание бронирования";
+}
+<h1>@ViewData["Title"]</h1>
+<p>@Model.CoworkingName</p>
+<form asp-action="@(editing ? "Edit" : "Create")" method="post" class="form">
+    <div asp-validation-summary="All" role="alert"></div>
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="CoworkingId" type="hidden" />
+    <label>Ресурс
+        <select asp-for="ResourceId" required>
+            @foreach (var resource in Model.Resources)
+            {
+                <option value="@resource.Id">@resource.Name — @resource.PricePerHour.ToString("0.##") ₽/час</option>
+            }
+        </select>
+    </label>
+    <label>Дата <input asp-for="Date" type="date" asp-format="{0:yyyy-MM-dd}" required /></label>
+    <label>Время начала <input asp-for="Start" type="time" asp-format="{0:HH:mm}" required /></label>
+    <label>Время окончания <input asp-for="End" type="time" asp-format="{0:HH:mm}" required /></label>
+    <p>В пределах одного дня и часов работы коворкинга. Время местное</p>
+    <button type="submit">@(editing ? "Сохранить изменения" : "Забронировать")</button>
+</form>
+<p><a asp-controller="Catalog" asp-action="Details" asp-route-id="@Model.CoworkingId">Вернуться к коворкингу</a></p>

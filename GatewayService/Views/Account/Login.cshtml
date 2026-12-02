@@ -1,0 +1,13 @@
+@model LoginForm
+@{
+    ViewData["Title"] = "Вход";
+}
+<h1>Вход</h1>
+<form asp-action="Login" method="post" class="form">
+    <div asp-validation-summary="All" role="alert"></div>
+    <input asp-for="ReturnUrl" type="hidden" />
+    <label>Email <input asp-for="Email" type="email" autocomplete="username" required /></label>
+    <label>Пароль <input asp-for="Password" type="password" autocomplete="current-password" required /></label>
+    <button type="submit">Войти</button>
+</form>
+<p><a asp-action="Register">Создать учётную запись</a></p>

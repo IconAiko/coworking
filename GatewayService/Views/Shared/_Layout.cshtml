@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] — Коворкинг</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav aria-label="Основное меню">
+            <a asp-controller="Catalog" asp-action="Index">Коворкинги</a>
+            @if (User.IsInRole("Client"))
+            {
+                <a asp-controller="Bookings" asp-action="Index">Мои бронирования</a>
+            }
+            @if (User.IsInRole("Administrator"))
+            {
+                <a asp-controller="Admin" asp-action="Bookings">Все бронирования</a>
+                <a asp-controller="Admin" asp-action="Users">Пользователи</a>
+            }
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <span>@User.Identity.Name (@(User.IsInRole("Administrator") ? "Администратор" : "Клиент"))</span>
+                <form asp-controller="Account" asp-action="Logout" method="post" class="inline">
+                    <button type="submit">Выйти</button>
+                </form>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Login">Войти</a>
+                <a asp-controller="Account" asp-action="Register">Зарегистрироваться</a>
+            }
+        </nav>
+    </header>
+    <main>
+        @if (TempData["Message"] is string message)
+        {
+            <p role="status">@message</p>
+        }
+        @if (TempData["Error"] is string error)
+        {
+            <p role="alert">@error</p>
+        }
+        @RenderBody()
+    </main>
+</body>
+</html>

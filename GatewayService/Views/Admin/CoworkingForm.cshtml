@@ -1,0 +1,17 @@
+@model CoworkingForm
+@{
+    ViewData["Title"] = Model.Id.HasValue ? "Изменение коворкинга" : "Новый коворкинг";
+}
+<h1>@ViewData["Title"]</h1>
+<form asp-action="Coworking" method="post" class="form">
+    <div asp-validation-summary="All" role="alert"></div>
+    <input asp-for="Id" type="hidden" />
+    <label>Название <input asp-for="Name" required /></label>
+    <label>Адрес <input asp-for="Address" required /></label>
+    <label>Телефон <input asp-for="ContactPhone" type="tel" /></label>
+    <label>Описание <textarea asp-for="Description" rows="4"></textarea></label>
+    <label>Открытие <input asp-for="OpeningTime" type="time" asp-format="{0:HH:mm}" required /></label>
+    <label>Закрытие <input asp-for="ClosingTime" type="time" asp-format="{0:HH:mm}" required /></label>
+    <button type="submit">Сохранить</button>
+</form>
+<p><a asp-controller="Catalog" asp-action="Index">Вернуться в каталог</a></p>
