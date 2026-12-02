@@ -9,6 +9,8 @@ public class CoworkingInfo
     public string Description { get; set; } = "";
     public TimeOnly OpeningTime { get; set; }
     public TimeOnly ClosingTime { get; set; }
+    public int ResourceCount { get; set; }
+    public decimal? MinPrice { get; set; }
 }
 
 public class ResourceInfo
@@ -16,6 +18,7 @@ public class ResourceInfo
     public long Id { get; set; }
     public string Name { get; set; } = "";
     public string Type { get; set; } = "";
+    public long ResourceTypeId { get; set; }
     public string Description { get; set; } = "";
     public int Capacity { get; set; }
     public decimal PricePerHour { get; set; }
@@ -24,6 +27,12 @@ public class ResourceInfo
     public string CoworkingName { get; set; } = "";
     public TimeOnly OpeningTime { get; set; }
     public TimeOnly ClosingTime { get; set; }
+}
+
+public class ResourceTypeInfo
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
 }
 
 public class BookingInfo

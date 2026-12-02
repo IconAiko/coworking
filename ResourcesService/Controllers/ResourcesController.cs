@@ -51,7 +51,7 @@ public class ResourcesController : ControllerBase
         ResourceFilterRequest filter,
         bool includeHidden)
     {
-        var validationError = ValidateFilter(filter);
+        var validationError = ResourceSearch.ValidateFilter(filter);
         if (validationError != null)
             return BadRequest(validationError);
 
@@ -59,13 +59,14 @@ public class ResourcesController : ControllerBase
         if (!includeHidden)
             query = query.Where(r => r.IsAvailable);
 
-        var resources = await ApplyFilters(query, filter)
-            .OrderBy(r => r.Id)
+        var resources = await ResourceSearch.ApplyFilters(query, filter)
+            .OrderBy(r => r.Name).ThenBy(r => r.Id)
             .Select(r => new
             {
                 r.Id,
                 r.Name,
-                r.Type,
+                r.ResourceTypeId,
+                Type = r.ResourceType.Name,
                 r.Description,
                 r.Capacity,
                 r.PricePerHour,
@@ -102,7 +103,8 @@ public class ResourcesController : ControllerBase
             {
                 r.Id,
                 r.Name,
-                r.Type,
+                r.ResourceTypeId,
+                Type = r.ResourceType.Name,
                 r.Description,
                 r.Capacity,
                 r.PricePerHour,
@@ -132,7 +134,7 @@ public class ResourcesController : ControllerBase
         if (intervalError != null)
             return BadRequest(intervalError);
 
-        var validationError = ValidateFilter(filter);
+        var validationError = ResourceSearch.ValidateFilter(filter);
         if (validationError != null)
             return BadRequest(validationError);
 
@@ -185,10 +187,11 @@ public class ResourcesController : ControllerBase
         var query = _context.Resources
             .AsNoTracking()
             .Include(r => r.Coworking)
+            .Include(r => r.ResourceType)
             .Where(r => r.IsAvailable);
 
-        var resources = await ApplyFilters(query, filter)
-            .OrderBy(r => r.Id)
+        var resources = await ResourceSearch.ApplyFilters(query, filter)
+            .OrderBy(r => r.Name).ThenBy(r => r.Id)
             .ToListAsync();
 
         var busyIds = busy.ResourceIds.ToHashSet();
@@ -206,7 +209,8 @@ public class ResourcesController : ControllerBase
             {
                 r.Id,
                 r.Name,
-                r.Type,
+                r.ResourceTypeId,
+                Type = r.ResourceType.Name,
                 r.Capacity,
                 r.PricePerHour,
                 r.CoworkingId,
@@ -234,10 +238,13 @@ public class ResourcesController : ControllerBase
         if (!coworkingExists)
             return BadRequest("Указанный коворкинг не существует");
 
+        if (!await _context.ResourceTypes.AnyAsync(t => t.Id == request.ResourceTypeId))
+            return BadRequest("Указанный тип ресурса не существует");
+
         var resource = new Resource
         {
             Name = request.Name.Trim(),
-            Type = request.Type.Trim(),
+            ResourceTypeId = request.ResourceTypeId,
             Description = request.Description,
             Capacity = request.Capacity,
             PricePerHour = request.PricePerHour,
@@ -275,6 +282,9 @@ public class ResourcesController : ControllerBase
         if (!coworkingExists)
             return BadRequest("Указанный коворкинг не существует");
 
+        if (!await _context.ResourceTypes.AnyAsync(t => t.Id == request.ResourceTypeId))
+            return BadRequest("Указанный тип ресурса не существует");
+
         if (resource.CoworkingId != request.CoworkingId)
         {
             var error = await _visibilityService.EnsureNoActiveBookingsAsync(id, HttpContext.RequestAborted);
@@ -283,7 +293,7 @@ public class ResourcesController : ControllerBase
         }
 
         resource.Name = request.Name.Trim();
-        resource.Type = request.Type.Trim();
+        resource.ResourceTypeId = request.ResourceTypeId;
         resource.Description = request.Description;
         resource.Capacity = request.Capacity;
         resource.PricePerHour = request.PricePerHour;
@@ -313,56 +323,13 @@ public class ResourcesController : ControllerBase
         return NoContent();
     }
 
-    private static IQueryable<Resource> ApplyFilters(
-        IQueryable<Resource> query,
-        ResourceFilterRequest filter)
-    {
-        if (!string.IsNullOrWhiteSpace(filter.Name))
-        {
-            var name = filter.Name.Trim();
-            query = query.Where(r => r.Name.Contains(name));
-        }
-
-        if (!string.IsNullOrWhiteSpace(filter.Type))
-        {
-            var type = filter.Type.Trim();
-            query = query.Where(r => r.Type == type);
-        }
-
-        if (filter.MinCapacity.HasValue)
-            query = query.Where(r => r.Capacity >= filter.MinCapacity.Value);
-
-        if (filter.MaxPrice.HasValue)
-            query = query.Where(r => r.PricePerHour <= filter.MaxPrice.Value);
-
-        if (filter.CoworkingId.HasValue)
-            query = query.Where(r => r.CoworkingId == filter.CoworkingId.Value);
-
-        return query;
-    }
-
-    // Валидация
-    private static string? ValidateFilter(ResourceFilterRequest filter)
-    {
-        if (filter.MinCapacity.HasValue && filter.MinCapacity.Value < 1)
-            return "Некорректная вместимость";
-
-        if (filter.MaxPrice.HasValue && filter.MaxPrice.Value < 0)
-            return "Некорректная стоимость";
-
-        if (filter.CoworkingId.HasValue && filter.CoworkingId.Value <= 0)
-            return "Некорректный ID коворкинга";
-
-        return null;
-    }
-
     // Валидация
     private static string? Validate(ResourceRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             return "Название ресурса обязательно";
 
-        if (string.IsNullOrWhiteSpace(request.Type))
+        if (request.ResourceTypeId <= 0)
             return "Тип ресурса обязателен";
 
         if (request.Capacity <= 0)
@@ -385,7 +352,7 @@ public class ResourcesController : ControllerBase
 public class ResourceRequest
 {
     public string Name { get; set; } = string.Empty;
-    public string Type { get; set; } = string.Empty;
+    public long ResourceTypeId { get; set; }
     public string Description { get; set; } = string.Empty;
     public int Capacity { get; set; }
     public decimal PricePerHour { get; set; }
@@ -400,7 +367,7 @@ public class BusyResourcesResponse
 public class ResourceFilterRequest
 {
     public string? Name { get; set; }
-    public string? Type { get; set; }
+    public long? ResourceTypeId { get; set; }
     public int? MinCapacity { get; set; }
     public decimal? MaxPrice { get; set; }
     public long? CoworkingId { get; set; }

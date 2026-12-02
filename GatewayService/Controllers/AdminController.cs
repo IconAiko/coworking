@@ -1,15 +1,12 @@
-using GatewayService.Controllers;
-using GatewayService.Data;
 using GatewayService.Services;
 using GatewayService.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace GatewayService.Controllers;
 
 [Authorize(Roles = "Administrator")]
-public class AdminController(ResourcesApiClient resources, BookingsApiClient bookings, GatewayDbContext users) : WebController
+public class AdminController(ResourcesApiClient resources, BookingsApiClient bookings, UsersService users) : WebController
 {
     [HttpGet]
     public async Task<IActionResult> Bookings(BookingsListViewModel model, CancellationToken ct)
@@ -38,23 +35,6 @@ public class AdminController(ResourcesApiClient resources, BookingsApiClient boo
                 IsAdmin = true, Bookings = rows, Resources = new Dictionary<long, ResourceInfo> { [resource.Id] = resource }
             }
         });
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> ChangeStatus(long id, string status, CancellationToken ct)
-    {
-        if (status != "Cancelled" && status != "Rejected")
-            TempData["Error"] = "Выберите отмену или отклонение бронирования";
-        else
-        {
-            try
-            {
-                await bookings.StatusAsync(id, status, ct);
-                TempData["Message"] = "Статус изменён";
-            }
-            catch (ApiException error) { TempData["Error"] = error.Message; }
-        }
-        return RedirectToAction(nameof(Bookings));
     }
 
     [HttpGet]
@@ -98,10 +78,11 @@ public class AdminController(ResourcesApiClient resources, BookingsApiClient boo
         {
             var item = await resources.ResourceAsync(id.Value, true, ct);
             form.Id = item.Id; form.CoworkingId = item.CoworkingId;
-            form.Name = item.Name; form.Type = item.Type; form.Description = item.Description;
+            form.Name = item.Name; form.ResourceTypeId = item.ResourceTypeId; form.Description = item.Description;
             form.Capacity = item.Capacity; form.PricePerHour = item.PricePerHour;
         }
         form.Coworkings = await resources.CoworkingsAsync(ct);
+        form.ResourceTypes = await resources.ResourceTypesAsync(ct);
         return View("ResourceForm", form);
     }
 
@@ -119,6 +100,7 @@ public class AdminController(ResourcesApiClient resources, BookingsApiClient boo
             catch (ApiException error) { ModelState.AddModelError("", error.Message); }
         }
         form.Coworkings = await resources.CoworkingsAsync(ct);
+        form.ResourceTypes = await resources.ResourceTypesAsync(ct);
         return View("ResourceForm", form);
     }
 
@@ -137,17 +119,9 @@ public class AdminController(ResourcesApiClient resources, BookingsApiClient boo
     [HttpGet]
     public async Task<IActionResult> Users(string? search, string? role, CancellationToken ct)
     {
-        var query = users.Users.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(u => u.FullName.Contains(search) || u.Email.Contains(search));
-        if (role is "Client" or "Administrator")
-            query = query.Where(u => u.Role == role);
         ViewBag.Search = search;
         ViewBag.Role = role;
-        var result = await query.OrderBy(u => u.Id).Select(u => new UserResponse
-        {
-            Id = u.Id, FullName = u.FullName, Email = u.Email, Role = u.Role, RegisteredAt = u.RegisteredAt
-        }).ToListAsync(ct);
+        var result = await users.GetAllAsync(search, role, ct);
         return View(result);
     }
 }

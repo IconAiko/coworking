@@ -16,9 +16,23 @@ public class ResourcesDbContext : DbContext
 
     public DbSet<Resource> Resources => Set<Resource>();
 
+    public DbSet<ResourceType> ResourceTypes => Set<ResourceType>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ResourceType>().HasData(
+            new ResourceType { Id = 1, Name = "Рабочее место" },
+            new ResourceType { Id = 2, Name = "Переговорная" },
+            new ResourceType { Id = 3, Name = "Кабинет" },
+            new ResourceType { Id = 4, Name = "Конференц-зал" });
+
+        modelBuilder.Entity<Resource>()
+            .HasOne(r => r.ResourceType)
+            .WithMany()
+            .HasForeignKey(r => r.ResourceTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Resource>()
             .Property(r => r.PricePerHour)

@@ -39,6 +39,4 @@ public class BookingsApiClient(ServiceApiClient api)
             }, ct);
     public Task CancelAsync(long id, CancellationToken ct) =>
         api.SendAsync("BookingsService", HttpMethod.Delete, $"api/bookings/{id}", null, ct);
-    public Task StatusAsync(long id, string status, CancellationToken ct) =>
-        api.SendAsync("BookingsService", HttpMethod.Patch, $"api/bookings/{id}/status", new { status }, ct);
 }

@@ -35,14 +35,6 @@ else
                                         <input type="hidden" name="id" value="@booking.Id" />
                                         <button type="submit">Отменить</button>
                                     </form>
-                                    @if (Model.IsAdmin)
-                                    {
-                                        <form asp-controller="Admin" asp-action="ChangeStatus" method="post" class="inline">
-                                            <input type="hidden" name="id" value="@booking.Id" />
-                                            <input type="hidden" name="status" value="Rejected" />
-                                            <button type="submit">Отклонить</button>
-                                        </form>
-                                    }
                                 </div>
                             }
                             else { <span>Изменение недоступно</span> }

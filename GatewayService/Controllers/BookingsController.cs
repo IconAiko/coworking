@@ -33,7 +33,7 @@ public class BookingsController(BookingsApiClient bookings, ResourcesApiClient r
             Date = date ?? DateOnly.FromDateTime(UiText.Now.AddDays(1)),
             Start = start ?? resource.OpeningTime, End = end ?? resource.ClosingTime
         };
-        await LoadFormAsync(form, ct);
+        await LoadFormAsync(form, ct, resource);
         return View("Form", form);
     }
 
@@ -80,12 +80,12 @@ public class BookingsController(BookingsApiClient bookings, ResourcesApiClient r
         return View("Form", form);
     }
 
-    private async Task LoadFormAsync(BookingForm form, CancellationToken ct)
+    private async Task LoadFormAsync(BookingForm form, CancellationToken ct, ResourceInfo? resource = null)
     {
-        var resource = await resources.ResourceAsync(form.ResourceId, User.IsInRole("Administrator"), ct);
+        resource ??= await resources.ResourceAsync(form.ResourceId, User.IsInRole("Administrator"), ct);
         form.CoworkingId = resource.CoworkingId;
         form.CoworkingName = resource.CoworkingName;
-        form.Resources = (await resources.ResourcesAsync(false, ct)).Where(r => r.CoworkingId == form.CoworkingId).ToList();
+        form.Resources = await resources.ResourcesAsync(false, ct, coworkingId: form.CoworkingId);
     }
 
     [HttpPost]

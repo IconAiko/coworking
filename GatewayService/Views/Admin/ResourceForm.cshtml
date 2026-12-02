@@ -13,7 +13,12 @@
         </select>
     </label>
     <label>Название <input asp-for="Name" required /></label>
-    <label>Тип <input asp-for="Type" required /></label>
+    <label>Тип ресурса
+        <select asp-for="ResourceTypeId" required>
+            <option value="">Выберите тип ресурса</option>
+            @foreach (var type in Model.ResourceTypes) { <option value="@type.Id">@type.Name</option> }
+        </select>
+    </label>
     <label>Описание <textarea asp-for="Description" rows="4"></textarea></label>
     <label>Вместимость <input asp-for="Capacity" type="number" min="1" required /></label>
     <label>Стоимость за час, ₽ <input asp-for="PricePerHour" type="number" min="0" max="99999999.99" step="0.01" required /></label>

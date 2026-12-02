@@ -29,7 +29,7 @@ namespace ResourcesService.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
-                    b.Property<TimeOnly>("ClosingTime")
+                    b.Property<TimeSpan>("ClosingTime")
                         .HasColumnType("time");
 
                     b.Property<string>("ContactPhone")
@@ -44,7 +44,7 @@ namespace ResourcesService.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
-                    b.Property<TimeOnly>("OpeningTime")
+                    b.Property<TimeSpan>("OpeningTime")
                         .HasColumnType("time");
 
                     b.HasKey("Id");
@@ -79,15 +79,53 @@ namespace ResourcesService.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("longtext");
+                    b.Property<long>("ResourceTypeId")
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CoworkingId");
 
+                    b.HasIndex("ResourceTypeId");
+
                     b.ToTable("Resources");
+                });
+
+            modelBuilder.Entity("ResourcesService.Models.ResourceType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ResourceTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            Name = "Рабочее место"
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            Name = "Переговорная"
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            Name = "Кабинет"
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            Name = "Конференц-зал"
+                        });
                 });
 
             modelBuilder.Entity("ResourcesService.Models.Resource", b =>
@@ -98,7 +136,15 @@ namespace ResourcesService.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ResourcesService.Models.ResourceType", "ResourceType")
+                        .WithMany()
+                        .HasForeignKey("ResourceTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Coworking");
+
+                    b.Navigation("ResourceType");
                 });
 
             modelBuilder.Entity("ResourcesService.Models.Coworking", b =>
