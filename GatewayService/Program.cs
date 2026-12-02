@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiExceptionFilter>());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<UsersService>();
 builder.Services.AddScoped<ServiceApiClient>();
 builder.Services.AddScoped<ResourcesApiClient>();
 builder.Services.AddScoped<BookingsApiClient>();

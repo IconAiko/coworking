@@ -186,9 +186,7 @@ public class BookingsController : ControllerBase
 
         if (!includeCancelled)
         {
-            query = query.Where(b =>
-                b.Status != BookingStatuses.Cancelled &&
-                b.Status != BookingStatuses.Rejected);
+            query = query.Where(b => b.Status != BookingStatuses.Cancelled);
         }
 
         var sortedQuery = query
@@ -295,17 +293,12 @@ public class BookingsController : ControllerBase
     [HttpPost]
     [Authorize(Roles = "Client")]
     public async Task<IActionResult> Create(
-        [FromBody] CreateBookingRequest request,
+        [FromBody] BookingRequest request,
         CancellationToken cancellationToken)
     {
         // Проверяем время и существование клиента
         if (!long.TryParse(User.FindFirst("sub")?.Value, out var clientId) || clientId <= 0)
             return Unauthorized();
-
-        var intervalError = _clock.ValidateInterval(request.StartTime, request.EndTime);
-
-        if (intervalError != null || request.ResourceId <= 0)
-            return BadRequest(intervalError ?? "Некорректный ID клиента или ресурса");
 
         var clientResult = await _usersService.GetClientAsync(clientId, cancellationToken);
         if (clientResult.Error != null)
@@ -325,9 +318,6 @@ public class BookingsController : ControllerBase
 
         if (error != null)
             return StatusCode(error.StatusCode, error.Message);
-
-        if (request.StartTime <= _clock.Now)
-            return Conflict("Время начала бронирования уже наступило");
 
         // Сохраняем подтверждённую бронь
         var booking = new Booking
@@ -353,14 +343,9 @@ public class BookingsController : ControllerBase
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(
         long id,
-        [FromBody] UpdateBookingRequest request,
+        [FromBody] BookingRequest request,
         CancellationToken cancellationToken)
     {
-        var intervalError = _clock.ValidateInterval(request.StartTime, request.EndTime);
-
-        if (intervalError != null || request.ResourceId <= 0)
-            return BadRequest(intervalError ?? "Некорректный ID ресурса");
-
         await _statusService.RefreshAsync(cancellationToken);
 
         var booking = await _context.Bookings
@@ -387,9 +372,6 @@ public class BookingsController : ControllerBase
             return StatusCode(error.StatusCode, error.Message);
 
         var now = _clock.Now;
-
-        if (request.StartTime <= now)
-            return Conflict("Время начала бронирования уже наступило");
 
         // Обновляем запись
         var updatedCount = await _context.Bookings
@@ -467,9 +449,9 @@ public class BookingsController : ControllerBase
 
         if (booking.Status != BookingStatuses.Confirmed ||
             booking.StartTime <= _clock.Now ||
-            (targetStatus != BookingStatuses.Cancelled && targetStatus != BookingStatuses.Rejected))
+            targetStatus != BookingStatuses.Cancelled)
         {
-            return Conflict("Недопустимый переход статуса. Отменять и отклонять можно только будущую бронь в Confirmed");
+            return Conflict("Недопустимый переход статуса. Отменять можно только будущую бронь в Confirmed");
         }
 
         var now = _clock.Now;
@@ -549,16 +531,8 @@ public class BookingsController : ControllerBase
     }
 }
 
-// Данные для создания бронирования
-public class CreateBookingRequest
-{
-    public long ResourceId { get; set; }
-    public DateTime StartTime { get; set; }
-    public DateTime EndTime { get; set; }
-}
-
-// Данные для изменения ресурса и времени бронирования
-public class UpdateBookingRequest
+// Данные для создания и изменения бронирования
+public class BookingRequest
 {
     public long ResourceId { get; set; }
     public DateTime StartTime { get; set; }

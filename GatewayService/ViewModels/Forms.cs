@@ -39,8 +39,9 @@ public class ResourceForm
     public long? Id { get; set; }
     [Required(ErrorMessage = "Укажите название")]
     public string Name { get; set; } = "";
-    [Required(ErrorMessage = "Укажите тип")]
-    public string Type { get; set; } = "";
+    [Range(1, long.MaxValue, ErrorMessage = "Выберите тип ресурса")]
+    public long ResourceTypeId { get; set; }
+    public List<ResourceTypeInfo> ResourceTypes { get; set; } = [];
     public string? Description { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Вместимость должна быть больше нуля")]
     public int Capacity { get; set; } = 1;

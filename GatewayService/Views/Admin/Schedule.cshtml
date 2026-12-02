@@ -7,7 +7,7 @@
 <form asp-action="Schedule" method="get" class="filters">
     <input type="hidden" name="resourceId" value="@Model.Resource.Id" />
     <label>Дата <input asp-for="Date" type="date" asp-format="{0:yyyy-MM-dd}" required /></label>
-    <label class="checkbox"><input asp-for="IncludeCancelled" /> Показать отменённые и отклонённые</label>
+    <label class="checkbox"><input asp-for="IncludeCancelled" /> Показать отменённые</label>
     <button type="submit">Показать</button>
 </form>
 <partial name="_BookingsTable" model="Model.List" />

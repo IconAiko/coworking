@@ -21,7 +21,12 @@
     <label>Дата <input asp-for="Date" type="date" asp-format="{0:yyyy-MM-dd}" required /></label>
     <label>С <input asp-for="Start" type="time" asp-format="{0:HH:mm}" required /></label>
     <label>До <input asp-for="End" type="time" asp-format="{0:HH:mm}" required /></label>
-    <label>Тип <input asp-for="Type" /></label>
+    <label>Тип ресурса
+        <select asp-for="ResourceTypeId">
+            <option value="">Все типы</option>
+            @foreach (var type in Model.ResourceTypes) { <option value="@type.Id">@type.Name</option> }
+        </select>
+    </label>
     <label>Вместимость от <input asp-for="MinCapacity" type="number" min="1" /></label>
     <label>Цена за час до <input asp-for="MaxPrice" type="number" min="0" step="0.01" /></label>
     <label class="checkbox"><input asp-for="OnlyFree" /> Только свободные</label>

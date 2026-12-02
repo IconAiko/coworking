@@ -5,18 +5,14 @@
 <h1>Каталог коворкингов</h1>
 <form asp-action="Index" method="get" class="filters">
     <label>Название <input asp-for="Search" /></label>
-    <label>Адрес <input asp-for="Address" /></label>
-    <label>Тип ресурса <input asp-for="Type" /></label>
-    <label>Вместимость от <input asp-for="MinCapacity" type="number" min="1" /></label>
-    <label>Цена за час до <input asp-for="MaxPrice" type="number" min="0" step="0.01" /></label>
-    <label>Сортировка
-        <select asp-for="Sort">
-            <option value="name">По названию</option>
-            <option value="address">По адресу</option>
-            <option value="price">Сначала дешевле</option>
-            <option value="resources">По числу подходящих ресурсов</option>
+    <label>Тип ресурса
+        <select asp-for="ResourceTypeId">
+            <option value="">Все типы</option>
+            @foreach (var type in Model.ResourceTypes) { <option value="@type.Id">@type.Name</option> }
         </select>
     </label>
+    <label>Вместимость от <input asp-for="MinCapacity" type="number" min="1" /></label>
+    <label>Цена за час до <input asp-for="MaxPrice" type="number" min="0" step="0.01" /></label>
     <button type="submit">Найти</button>
     <a asp-action="Index">Сбросить</a>
 </form>

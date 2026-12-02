@@ -3,11 +3,10 @@ namespace GatewayService.ViewModels;
 public class CatalogViewModel
 {
     public string? Search { get; set; }
-    public string? Address { get; set; }
-    public string? Type { get; set; }
+    public long? ResourceTypeId { get; set; }
+    public List<ResourceTypeInfo> ResourceTypes { get; set; } = [];
     public int? MinCapacity { get; set; }
     public decimal? MaxPrice { get; set; }
-    public string Sort { get; set; } = "name";
     public List<CoworkingCard> Items { get; set; } = [];
 }
 
@@ -20,7 +19,8 @@ public class CoworkingDetailsViewModel
     public DateOnly Date { get; set; }
     public TimeOnly Start { get; set; }
     public TimeOnly End { get; set; }
-    public string? Type { get; set; }
+    public long? ResourceTypeId { get; set; }
+    public List<ResourceTypeInfo> ResourceTypes { get; set; } = [];
     public int? MinCapacity { get; set; }
     public decimal? MaxPrice { get; set; }
     public bool OnlyFree { get; set; }

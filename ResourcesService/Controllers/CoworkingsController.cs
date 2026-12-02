@@ -22,12 +22,34 @@ public class CoworkingsController : ControllerBase
         _visibilityService = visibilityService;
     }
 
-    // GET: api/coworkings - все коворкинги
+    // GET: api/coworkings - каталог с поиском и фильтрами
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        [FromQuery] string? search,
+        [FromQuery] long? resourceTypeId,
+        [FromQuery] int? minCapacity,
+        [FromQuery] decimal? maxPrice)
     {
-        var coworkings = await _context.Coworkings
-            .AsNoTracking()
+        var filter = new ResourceFilterRequest
+        {
+            ResourceTypeId = resourceTypeId, MinCapacity = minCapacity, MaxPrice = maxPrice
+        };
+        var error = ResourceSearch.ValidateFilter(filter);
+        if (error != null)
+            return BadRequest(error);
+
+        var matchingResources = ResourceSearch.ApplyFilters(
+            _context.Resources.Where(r => r.IsAvailable), filter);
+        var query = _context.Coworkings.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var name = search.Trim();
+            query = query.Where(c => c.Name.Contains(name));
+        }
+        if (resourceTypeId.HasValue || minCapacity.HasValue || maxPrice.HasValue)
+            query = query.Where(c => matchingResources.Any(r => r.CoworkingId == c.Id));
+
+        var coworkings = await query.OrderBy(c => c.Name).ThenBy(c => c.Id)
             .Select(c => new
             {
                 c.Id,
@@ -36,7 +58,10 @@ public class CoworkingsController : ControllerBase
                 c.ContactPhone,
                 c.Description,
                 c.OpeningTime,
-                c.ClosingTime
+                c.ClosingTime,
+                ResourceCount = matchingResources.Count(r => r.CoworkingId == c.Id),
+                MinPrice = matchingResources.Where(r => r.CoworkingId == c.Id)
+                    .Select(r => (decimal?)r.PricePerHour).Min()
             })
             .ToListAsync();
 
