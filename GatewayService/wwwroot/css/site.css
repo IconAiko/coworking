@@ -1,0 +1,66 @@
+:root { font-family: Arial, sans-serif; color: #233d50; background: #f0f7fc; line-height: 1.6; }
+* { box-sizing: border-box; }
+body { max-width: 1200px; margin: 0 auto; padding: 24px; text-align: center; }
+header { margin-bottom: 32px; border-bottom: 2px solid #b8d9ef; }
+nav, .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 24px; }
+nav { padding: 16px; background: #fff; }
+nav span { color: #526d80; font-size: 14px; }
+main { padding-bottom: 32px; }
+h1, h2, h3 { color: #193f5a; line-height: 1.25; overflow-wrap: anywhere; }
+h1 { margin: 32px 0; font-size: clamp(26px, 4vw, 36px); }
+h2 { margin: 28px 0 20px; font-size: 24px; }
+h3 { margin: 0 0 16px; font-size: 20px; }
+p { margin: 12px 0; }
+a { color: #12669e; text-underline-offset: 4px; }
+a:hover { color: #084571; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #72b5e3; outline-offset: 3px; }
+
+.filters { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 18px; margin: 24px auto; padding: 24px; background: #fff; border: 1px solid #c8ddeb; }
+label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 14px; }
+.filters label { flex: 0 1 200px; }
+.filters input, .filters select { width: 100%; }
+.checkbox { flex-direction: row; justify-content: center; align-items: center; min-height: 44px; }
+.form { display: grid; gap: 20px; width: 100%; max-width: 520px; margin: 24px auto; padding: 32px; background: #fff; border: 1px solid #c8ddeb; }
+.form button { justify-self: center; min-width: 140px; }
+input, select, textarea, button { max-width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #acc9dc; border-radius: 0; font: inherit; }
+input, select, textarea { color: #233d50; background: #fff; }
+input, textarea { text-align: center; }
+input:hover, select:hover, textarea:hover { border-color: #5699c5; }
+textarea { resize: vertical; min-height: 110px; }
+input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #2175ac; }
+button { color: #fff; background: #2175ac; border-color: #2175ac; cursor: pointer; }
+button:hover { background: #185e8c; border-color: #185e8c; }
+button:disabled { opacity: .6; cursor: default; }
+.inline { display: inline; margin: 0; }
+nav button { min-height: 36px; padding: 6px 16px; }
+
+.cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; margin: 28px auto; }
+article { display: flex; flex-direction: column; align-items: center; flex: 0 1 352px; min-width: 0; padding: 28px 24px; background: #fff; border: 1px solid #c8ddeb; border-top: 3px solid #79b9e2; overflow-wrap: anywhere; }
+article h2 { margin: 0 0 12px; }
+article > a:last-child { margin-top: auto; padding-top: 16px; }
+article .actions { margin-top: 16px; gap: 12px; }
+.table-wrap { width: 100%; overflow-x: auto; margin: 24px auto; background: #fff; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 14px 12px; border: 1px solid #c8ddeb; text-align: center; vertical-align: middle; }
+th { color: #193f5a; background: #e2f0fa; }
+tbody tr:nth-child(even) { background: #f6fafe; }
+td .actions { gap: 10px; }
+
+[role="status"], [role="alert"]:not(:empty) { max-width: 760px; margin: 20px auto; padding: 14px 20px; }
+[role="status"] { background: #e2f0fa; border: 1px solid #a9cfe8; }
+[role="alert"]:not(:empty), .field-validation-error { color: #9c3434; }
+.validation-summary-errors { background: #fff5f5; border: 1px solid #ebc7c7; }
+.validation-summary-errors ul { margin: 0; padding: 0; list-style: none; }
+.form [role="alert"] { margin: 0; }
+.validation-summary-valid { display: none; }
+
+@media (max-width: 600px) {
+    body { padding: 12px; }
+    header { margin-bottom: 24px; }
+    nav { padding: 16px 12px; gap: 12px 16px; }
+    .filters { padding: 20px 16px; gap: 16px; }
+    .filters label { flex-basis: 100%; }
+    .form { padding: 24px 20px; }
+    article { flex-basis: 100%; padding: 24px 20px; }
+    th, td { padding: 10px; }
+}

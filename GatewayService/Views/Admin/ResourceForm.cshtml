@@ -1,0 +1,22 @@
+@model ResourceForm
+@{
+    ViewData["Title"] = Model.Id.HasValue ? "Изменение ресурса" : "Новый ресурс";
+}
+<h1>@ViewData["Title"]</h1>
+<form asp-action="Resource" method="post" class="form">
+    <div asp-validation-summary="All" role="alert"></div>
+    <input asp-for="Id" type="hidden" />
+    <label>Коворкинг
+        <select asp-for="CoworkingId" required>
+            <option value="">Выберите коворкинг</option>
+            @foreach (var coworking in Model.Coworkings) { <option value="@coworking.Id">@coworking.Name</option> }
+        </select>
+    </label>
+    <label>Название <input asp-for="Name" required /></label>
+    <label>Тип <input asp-for="Type" required /></label>
+    <label>Описание <textarea asp-for="Description" rows="4"></textarea></label>
+    <label>Вместимость <input asp-for="Capacity" type="number" min="1" required /></label>
+    <label>Стоимость за час, ₽ <input asp-for="PricePerHour" type="number" min="0" max="99999999.99" step="0.01" required /></label>
+    <button type="submit">Сохранить</button>
+</form>
+<p><a asp-controller="Catalog" asp-action="Details" asp-route-id="@Model.CoworkingId">Вернуться к коворкингу</a></p>

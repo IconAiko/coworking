@@ -1,0 +1,8 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Не удалось открыть страницу";
+}
+<h1>Не удалось выполнить запрос</h1>
+<p role="alert">@Model.Message</p>
+<p>Код ответа: @Model.StatusCode</p>
+<a asp-controller="Catalog" asp-action="Index">Вернуться в каталог</a>

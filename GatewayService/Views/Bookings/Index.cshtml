@@ -1,0 +1,7 @@
+@model BookingsListViewModel
+@{
+    ViewData["Title"] = "Мои бронирования";
+}
+<h1>Мои бронирования</h1>
+<p><a asp-controller="Catalog" asp-action="Index">Выбрать коворкинг и создать бронь</a></p>
+<partial name="_BookingsTable" model="Model" />

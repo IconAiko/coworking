@@ -1,0 +1,20 @@
+@model BookingsListViewModel
+@{
+    ViewData["Title"] = "Все бронирования";
+}
+<h1>Все бронирования</h1>
+<form asp-action="Bookings" method="get" class="filters">
+    <label>Статус
+        <select asp-for="Status">
+            <option value="">Все</option>
+            @foreach (var status in UiText.Statuses) { <option value="@status">@UiText.Status(status)</option> }
+        </select>
+    </label>
+    <label>ID клиента <input asp-for="ClientId" type="number" min="1" /></label>
+    <label>С даты <input asp-for="From" type="date" asp-format="{0:yyyy-MM-dd}" /></label>
+    <label>По дату включительно <input asp-for="To" type="date" asp-format="{0:yyyy-MM-dd}" /></label>
+    <button type="submit">Найти</button>
+    <a asp-action="Bookings">Сбросить</a>
+</form>
+<div asp-validation-summary="All" role="alert"></div>
+<partial name="_BookingsTable" model="Model" />

@@ -1,0 +1,47 @@
+@model CatalogViewModel
+@{
+    ViewData["Title"] = "Каталог коворкингов";
+}
+<h1>Каталог коворкингов</h1>
+<form asp-action="Index" method="get" class="filters">
+    <label>Название <input asp-for="Search" /></label>
+    <label>Адрес <input asp-for="Address" /></label>
+    <label>Тип ресурса <input asp-for="Type" /></label>
+    <label>Вместимость от <input asp-for="MinCapacity" type="number" min="1" /></label>
+    <label>Цена за час до <input asp-for="MaxPrice" type="number" min="0" step="0.01" /></label>
+    <label>Сортировка
+        <select asp-for="Sort">
+            <option value="name">По названию</option>
+            <option value="address">По адресу</option>
+            <option value="price">Сначала дешевле</option>
+            <option value="resources">По числу подходящих ресурсов</option>
+        </select>
+    </label>
+    <button type="submit">Найти</button>
+    <a asp-action="Index">Сбросить</a>
+</form>
+<div asp-validation-summary="All" role="alert"></div>
+@if (User.IsInRole("Administrator"))
+{
+    <p><a asp-controller="Admin" asp-action="Coworking">Добавить коворкинг</a></p>
+}
+@if (Model.Items.Count == 0)
+{
+    <p>Коворкинги не найдены. Попробуйте изменить фильтры</p>
+}
+<div class="cards">
+    @foreach (var card in Model.Items)
+    {
+        <article>
+            <h2><a asp-action="Details" asp-route-id="@card.Coworking.Id">@card.Coworking.Name</a></h2>
+            <p>@card.Coworking.Address</p>
+            <p>Часы работы: @card.Coworking.OpeningTime.ToString("HH:mm")–@card.Coworking.ClosingTime.ToString("HH:mm")</p>
+            <p>Подходящих открытых ресурсов: @card.ResourceCount</p>
+            @if (card.MinPrice.HasValue)
+            {
+                <p>Цена от @card.MinPrice.Value.ToString("0.##") ₽/час</p>
+            }
+            <a asp-action="Details" asp-route-id="@card.Coworking.Id">Посмотреть ресурсы и занятость</a>
+        </article>
+    }
+</div>
