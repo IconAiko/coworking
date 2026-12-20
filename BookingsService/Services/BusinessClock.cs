@@ -19,7 +19,7 @@ public sealed class BusinessClock
             return "Время начала должно быть раньше окончания";
 
         if (start.Kind != DateTimeKind.Unspecified || end.Kind != DateTimeKind.Unspecified)
-            return "Укажите местное время коворкинга без Z и смещения часового пояса";
+            return "Укажите местное время коворкинга без смещения часового пояса";
 
         if (start.Date != end.Date)
             return "Бронирование должно быть в пределах одного дня";

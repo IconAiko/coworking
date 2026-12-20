@@ -30,7 +30,7 @@ public class ResourceVisibilityService
         if (resource == null)
             return new(404, "Ресурс не найден");
 
-        // Повторный запрос с тем же значением ничего не переключает.
+        // Повторный запрос с тем же значением ничего не переключает
         if (resource.IsAvailable == isAvailable)
             return null;
 

@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace BookingsService.Services;
 
-// Получаем сведения о клиентах через HTTP
 public class GatewayUsersService
 {
     private readonly IHttpClientFactory _httpClientFactory;
