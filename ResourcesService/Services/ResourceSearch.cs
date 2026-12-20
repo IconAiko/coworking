@@ -5,6 +5,7 @@ namespace ResourcesService.Services;
 
 public static class ResourceSearch
 {
+    //Применение фильтров
     public static IQueryable<Resource> ApplyFilters(
         IQueryable<Resource> query,
         ResourceFilterRequest filter)
@@ -30,7 +31,7 @@ public static class ResourceSearch
         return query;
     }
 
-    // Валидация
+    //Проверка фильтров на валидность
     public static string? ValidateFilter(ResourceFilterRequest filter)
     {
         if (filter.ResourceTypeId <= 0)

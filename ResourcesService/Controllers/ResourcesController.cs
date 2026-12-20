@@ -323,7 +323,7 @@ public class ResourcesController : ControllerBase
         return NoContent();
     }
 
-    // Валидация
+    //Проверка валидности ресурса
     private static string? Validate(ResourceRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -348,7 +348,7 @@ public class ResourcesController : ControllerBase
     }
 }
 
-// DTO
+// Параметры ресурса
 public class ResourceRequest
 {
     public string Name { get; set; } = string.Empty;
@@ -359,11 +359,13 @@ public class ResourceRequest
     public long CoworkingId { get; set; }
 }
 
+//Занятые ресурсы
 public class BusyResourcesResponse
 {
     public List<long>? ResourceIds { get; set; }
 }
 
+// Параметры фильтров
 public class ResourceFilterRequest
 {
     public string? Name { get; set; }
@@ -375,6 +377,6 @@ public class ResourceFilterRequest
 
 public class ResourceVisibilityRequest
 {
-    // false — ресурс скрыт из клиентского каталога и недоступен для бронирования.
+    // false — ресурс скрыт из клиентского каталога
     public bool? IsAvailable { get; set; }
 }
